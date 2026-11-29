@@ -2,14 +2,15 @@
 // by POST /panel/api/clients/hwids/:email.
 export type ClientHwidInfo = {
   id: number;
+  blocked: boolean;
   firstSeen: number;
   lastSeen: number;
   userAgent: string;
   deviceOs: string;
   osVersion: string;
   deviceModel: string;
-  clientApp: string;
-  estimated: boolean;
+  clientApp?: string;
+  estimated?: boolean;
   fingerprint: string;
 };
 
