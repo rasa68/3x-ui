@@ -1164,7 +1164,8 @@
       "fieldAdTag": "Рекламний тег",
       "fieldGroup": "Група",
       "changes": "Зміни",
-      "hwidEstimated": "Орієнтовно (без HWID)"
+      "hwidEstimated": "Орієнтовно (без HWID)",
+      "blockEstimatedHwidConfirm": "Цей пристрій не надіслав HWID. Блокування відхиляє всі запити підписки без HWID від того самого застосунку, моделі та системи в цій підписці."
     },
     "groups": {
       "name": "Назва",

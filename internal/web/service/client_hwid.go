@@ -150,6 +150,8 @@ func (s *ClientService) EnforceHwidForSubID(subID string, req HwidRequest) (Hwid
 		if blocked > 0 {
 			return HwidGateResult{Active: true, Blocked: true, Limit: limit}, nil
 		}
+	} else if estimatedKindBlocked(db, subID, req) {
+		return HwidGateResult{Active: true, Blocked: true, Limit: limit}, nil
 	}
 	if limit <= 0 {
 		if len(req.Hwid) < minHwidLength {
@@ -377,16 +379,38 @@ func trackEstimatedHwid(db *gorm.DB, subID string, req HwidRequest) {
 	pruneEstimatedHwids(db, subID, now)
 }
 
+// estimatedKindBlocked reports whether the admin blocked an estimated device of
+// this request's kind (same app, model and system). An estimated device has no
+// HWID, so the ban covers every no-HWID request of that kind on the subscription.
+// The blocked rows are touched so the admin sees the attempts.
+func estimatedKindBlocked(db *gorm.DB, subID string, req HwidRequest) bool {
+	kind := estimatedKind(req)
+	if kind == "" {
+		return false
+	}
+	prefix := estimatedKindHash(kind) + "%"
+	var blocked int64
+	if err := db.Model(&model.ClientHwid{}).
+		Where("sub_id = ? AND estimated = ? AND blocked = ? AND hwid_hash LIKE ?", subID, true, true, prefix).
+		Count(&blocked).Error; err != nil || blocked == 0 {
+		return false
+	}
+	_ = db.Model(&model.ClientHwid{}).
+		Where("sub_id = ? AND estimated = ? AND blocked = ? AND hwid_hash LIKE ?", subID, true, true, prefix).
+		Update("last_seen", time.Now().UnixMilli()).Error
+	return true
+}
+
 // pruneEstimatedHwids drops estimated rows older than the TTL and keeps only
 // the newest maxEstimatedPerSubID, so spoofed User-Agents cannot grow the table.
 func pruneEstimatedHwids(db *gorm.DB, subID string, now int64) {
-	if err := db.Where("sub_id = ? AND estimated = ? AND last_seen < ?", subID, true, now-estimatedHwidTTLMs).Delete(&model.ClientHwid{}).Error; err != nil {
+	if err := db.Where("sub_id = ? AND estimated = ? AND blocked = ? AND last_seen < ?", subID, true, false, now-estimatedHwidTTLMs).Delete(&model.ClientHwid{}).Error; err != nil {
 		logger.Warning("prune estimated devices failed:", err)
 		return
 	}
 	var stale []int
 	err := db.Model(&model.ClientHwid{}).
-		Where("sub_id = ? AND estimated = ?", subID, true).
+		Where("sub_id = ? AND estimated = ? AND blocked = ?", subID, true, false).
 		Order("last_seen DESC").
 		Order("id DESC").
 		Limit(estimatedPruneScanMax).
@@ -406,7 +430,7 @@ func dropEstimatedTwin(db *gorm.DB, subID string, req HwidRequest) {
 	}
 	var id int
 	err := db.Model(&model.ClientHwid{}).
-		Where("sub_id = ? AND estimated = ? AND hwid_hash LIKE ?", subID, true, estimatedKindHash(kind)+"%").
+		Where("sub_id = ? AND estimated = ? AND blocked = ? AND hwid_hash LIKE ?", subID, true, false, estimatedKindHash(kind)+"%").
 		Order("last_seen DESC").Limit(1).Pluck("id", &id).Error
 	if err == nil && id != 0 {
 		_ = db.Where("id = ?", id).Delete(&model.ClientHwid{}).Error
@@ -529,7 +553,12 @@ func (s *ClientService) SetClientHwidBlocked(email string, id int, blocked bool)
 		if subID == "" {
 			return errors.New("client has no subscription id")
 		}
-		if !blocked {
+		var row model.ClientHwid
+		if err := tx.Where("sub_id = ? AND id = ?", subID, id).First(&row).Error; err != nil {
+			return errors.New("device not found")
+		}
+		// Estimated devices never held a registration slot.
+		if !blocked && !row.Estimated {
 			if err := requireFreeHwidSlotToUnblock(tx, subID, id); err != nil {
 				return err
 			}

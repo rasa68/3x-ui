@@ -1164,7 +1164,8 @@
       "fieldAdTag": "برچسب تبلیغاتی",
       "fieldGroup": "گروه",
       "changes": "تغییرات",
-      "hwidEstimated": "تخمینی (بدون HWID)"
+      "hwidEstimated": "تخمینی (بدون HWID)",
+      "blockEstimatedHwidConfirm": "این دستگاه HWID نفرستاده است. مسدود کردن، همه‌ی درخواست‌های بدون HWID را که از همین برنامه، مدل و سیستم‌عامل بیایند در این اشتراک رد می‌کند."
     },
     "groups": {
       "name": "نام",

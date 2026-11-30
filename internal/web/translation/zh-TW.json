@@ -1164,7 +1164,8 @@
       "fieldAdTag": "廣告標籤",
       "fieldGroup": "分組",
       "changes": "變更",
-      "hwidEstimated": "估算(未傳送 HWID)"
+      "hwidEstimated": "估算(未傳送 HWID)",
+      "blockEstimatedHwidConfirm": "此裝置未傳送 HWID。封鎖後,將拒絕此訂閱中來自相同應用程式、型號和系統且不帶 HWID 的所有訂閱請求。"
     },
     "groups": {
       "name": "名稱",

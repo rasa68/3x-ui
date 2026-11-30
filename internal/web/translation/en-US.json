@@ -1164,7 +1164,8 @@
       "fieldAdTag": "Ad tag",
       "fieldGroup": "Group",
       "changes": "Changes",
-      "hwidEstimated": "Estimated (no HWID sent)"
+      "hwidEstimated": "Estimated (no HWID sent)",
+      "blockEstimatedHwidConfirm": "This device sent no HWID. Blocking rejects every subscription request without a HWID from the same app, model and system on this subscription."
     },
     "groups": {
       "name": "Name",

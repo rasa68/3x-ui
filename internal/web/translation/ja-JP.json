@@ -1164,7 +1164,8 @@
       "fieldAdTag": "広告タグ",
       "fieldGroup": "グループ",
       "changes": "変更",
-      "hwidEstimated": "推定(HWIDなし)"
+      "hwidEstimated": "推定(HWIDなし)",
+      "blockEstimatedHwidConfirm": "このデバイスは HWID を送信していません。ブロックすると、このサブスクリプションで同じアプリ・モデル・OS からの HWID なしのリクエストをすべて拒否します。"
     },
     "groups": {
       "name": "名前",

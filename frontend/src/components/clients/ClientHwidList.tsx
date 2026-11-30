@@ -145,7 +145,9 @@ export default function ClientHwidListModal({
                 title={t(
                   entry.blocked
                     ? 'pages.clients.unblockHwidConfirm'
-                    : 'pages.clients.blockHwidConfirm',
+                    : entry.estimated
+                      ? 'pages.clients.blockEstimatedHwidConfirm'
+                      : 'pages.clients.blockHwidConfirm',
                 )}
                 onConfirm={() => onSetBlocked(entry.id, !entry.blocked)}
                 okType={entry.blocked ? 'primary' : 'danger'}

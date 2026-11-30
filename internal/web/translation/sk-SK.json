@@ -1164,7 +1164,8 @@
       "fieldAdTag": "Reklamný štítok",
       "fieldGroup": "Skupina",
       "changes": "Zmeny",
-      "hwidEstimated": "Odhadované (bez HWID)"
+      "hwidEstimated": "Odhadované (bez HWID)",
+      "blockEstimatedHwidConfirm": "Toto zariadenie neposlalo HWID. Blokovanie odmietne každú požiadavku na odber bez HWID od rovnakej aplikácie, modelu a systému v tomto odbere."
     },
     "groups": {
       "name": "Názov",
