@@ -1164,7 +1164,8 @@
       "fieldAdTag": "广告标签",
       "fieldGroup": "分组",
       "changes": "变更",
-      "hwidEstimated": "估算(未发送 HWID)"
+      "hwidEstimated": "估算(未发送 HWID)",
+      "blockEstimatedHwidConfirm": "此设备未发送 HWID。屏蔽后,将拒绝此订阅中来自相同应用、型号和系统且不带 HWID 的所有订阅请求。"
     },
     "groups": {
       "name": "名称",

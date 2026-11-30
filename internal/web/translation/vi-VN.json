@@ -1164,7 +1164,8 @@
       "fieldAdTag": "Nhãn quảng cáo",
       "fieldGroup": "Nhóm",
       "changes": "Thay đổi",
-      "hwidEstimated": "Ước tính (không có HWID)"
+      "hwidEstimated": "Ước tính (không có HWID)",
+      "blockEstimatedHwidConfirm": "Thiết bị này không gửi HWID. Chặn sẽ từ chối mọi yêu cầu đăng ký không có HWID từ cùng ứng dụng, mẫu máy và hệ thống trong đăng ký này."
     },
     "groups": {
       "name": "Tên",

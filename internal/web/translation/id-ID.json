@@ -1164,7 +1164,8 @@
       "fieldAdTag": "Tag iklan",
       "fieldGroup": "Grup",
       "changes": "Perubahan",
-      "hwidEstimated": "Perkiraan (tanpa HWID)"
+      "hwidEstimated": "Perkiraan (tanpa HWID)",
+      "blockEstimatedHwidConfirm": "Perangkat ini tidak mengirim HWID. Memblokirnya menolak setiap permintaan langganan tanpa HWID dari aplikasi, model, dan sistem yang sama pada langganan ini."
     },
     "groups": {
       "name": "Nama",

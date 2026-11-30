@@ -1164,7 +1164,8 @@
       "fieldAdTag": "Reklam etiketi",
       "fieldGroup": "Grup",
       "changes": "Değişiklikler",
-      "hwidEstimated": "Tahmini (HWID yok)"
+      "hwidEstimated": "Tahmini (HWID yok)",
+      "blockEstimatedHwidConfirm": "Bu cihaz HWID göndermedi. Engellemek, bu abonelikte aynı uygulama, model ve sistemden gelen HWID içermeyen tüm abonelik isteklerini reddeder."
     },
     "groups": {
       "name": "İsim",

@@ -1164,7 +1164,8 @@
       "fieldAdTag": "Tag de anúncio",
       "fieldGroup": "Grupo",
       "changes": "Alterações",
-      "hwidEstimated": "Estimado (sem HWID)"
+      "hwidEstimated": "Estimado (sem HWID)",
+      "blockEstimatedHwidConfirm": "Este dispositivo não enviou HWID. Bloqueá-lo rejeita toda solicitação de assinatura sem HWID do mesmo aplicativo, modelo e sistema nesta assinatura."
     },
     "groups": {
       "name": "Nome",

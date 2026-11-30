@@ -535,3 +535,79 @@ func TestEstimatedHwidTrackedWithoutLimitAndReplacedByRealHwid(t *testing.T) {
 }
 
 func nowMillisForTest() int64 { return time.Now().UnixMilli() }
+
+func estimatedRowID(t *testing.T, subID string) int {
+	t.Helper()
+	var row model.ClientHwid
+	if err := database.GetDB().Where("sub_id = ? AND estimated = ?", subID, true).First(&row).Error; err != nil {
+		t.Fatalf("find estimated row: %v", err)
+	}
+	return row.Id
+}
+
+func TestBlockedEstimatedDeviceRejectsItsKindUntilUnblocked(t *testing.T) {
+	initClientHwidTestDB(t)
+	svc := &ClientService{}
+	rec := seedHwidClient(t, 0)
+	req := HwidRequest{ClientApp: "v2rayNG 1.9.0", DeviceModel: "Pixel 8", DeviceOS: "Android", ClientIP: "1.1.1.1"}
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, req); err != nil {
+		t.Fatalf("gate: %v", err)
+	}
+	if err := svc.SetClientHwidBlocked(rec.Email, estimatedRowID(t, rec.SubID), true); err != nil {
+		t.Fatalf("block: %v", err)
+	}
+
+	// Same kind from another network is refused; another kind is not.
+	req.ClientIP = "9.9.9.9"
+	res, err := svc.EnforceHwidForSubID(rec.SubID, req)
+	if err != nil {
+		t.Fatalf("gate: %v", err)
+	}
+	if res.Allowed || !res.Blocked {
+		t.Fatalf("a blocked estimated kind must be rejected: %+v", res)
+	}
+	other := HwidRequest{ClientApp: "Hiddify 2.0", DeviceModel: "Pixel 8", DeviceOS: "Android"}
+	if res, err := svc.EnforceHwidForSubID(rec.SubID, other); err != nil || !res.Allowed {
+		t.Fatalf("another kind must pass: %+v %v", res, err)
+	}
+
+	if err := svc.SetClientHwidBlocked(rec.Email, estimatedRowID(t, rec.SubID), false); err != nil {
+		t.Fatalf("unblock: %v", err)
+	}
+	if res, err := svc.EnforceHwidForSubID(rec.SubID, req); err != nil || !res.Allowed {
+		t.Fatalf("after unblock the kind must pass: %+v %v", res, err)
+	}
+}
+
+func TestBlockedEstimatedRowSurvivesPruneAndRealRegistration(t *testing.T) {
+	initClientHwidTestDB(t)
+	svc := &ClientService{}
+	rec := seedHwidClient(t, 0)
+	req := HwidRequest{ClientApp: "v2rayNG 1.9.0", DeviceModel: "Pixel 8", DeviceOS: "Android"}
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, req); err != nil {
+		t.Fatalf("gate: %v", err)
+	}
+	if err := svc.SetClientHwidBlocked(rec.Email, estimatedRowID(t, rec.SubID), true); err != nil {
+		t.Fatalf("block: %v", err)
+	}
+
+	// Long idle: a ban must not expire with the TTL.
+	old := nowMillisForTest() - estimatedHwidTTLMs - 1000
+	if err := database.GetDB().Model(&model.ClientHwid{}).Where("sub_id = ?", rec.SubID).Update("last_seen", old).Error; err != nil {
+		t.Fatalf("age row: %v", err)
+	}
+	pruneEstimatedHwids(database.GetDB(), rec.SubID, nowMillisForTest())
+	if n := estimatedRowCount(t, rec.SubID); n != 1 {
+		t.Fatalf("a blocked estimated row must survive pruning, got %d", n)
+	}
+
+	// A real HWID of the same kind registering must not delete the ban.
+	withHwid := req
+	withHwid.Hwid = "real-device-1"
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, withHwid); err != nil {
+		t.Fatalf("gate with HWID: %v", err)
+	}
+	if n := estimatedRowCount(t, rec.SubID); n != 1 {
+		t.Fatalf("a blocked estimated row must survive a real registration, got %d", n)
+	}
+}

@@ -1164,7 +1164,8 @@
       "fieldAdTag": "Etiqueta publicitaria",
       "fieldGroup": "Grupo",
       "changes": "Cambios",
-      "hwidEstimated": "Estimado (sin HWID)"
+      "hwidEstimated": "Estimado (sin HWID)",
+      "blockEstimatedHwidConfirm": "Este dispositivo no envió HWID. Bloquearlo rechaza toda solicitud de suscripción sin HWID de la misma aplicación, modelo y sistema en esta suscripción."
     },
     "groups": {
       "name": "Nombre",

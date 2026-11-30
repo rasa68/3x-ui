@@ -1164,7 +1164,8 @@
       "fieldAdTag": "وسم الإعلان",
       "fieldGroup": "المجموعة",
       "changes": "التغييرات",
-      "hwidEstimated": "تقديري (بدون HWID)"
+      "hwidEstimated": "تقديري (بدون HWID)",
+      "blockEstimatedHwidConfirm": "هذا الجهاز لم يرسل HWID. الحظر يرفض كل طلب اشتراك بدون HWID من نفس التطبيق والطراز والنظام على هذا الاشتراك."
     },
     "groups": {
       "name": "الاسم",
