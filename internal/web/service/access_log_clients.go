@@ -156,9 +156,8 @@ func (t *accessLogTailer) poll() ([]xray.ClientInboundObservation, bool) {
 // RefreshLocalClientInbounds folds new access-log lines into the online view;
 // call it after RefreshLocalOnlineClients. onlineIPs is email -> live IPs from
 // the core (may be nil). Without an access log it clears the view.
-func (s *InboundService) RefreshLocalClientInbounds(onlineIPs map[string]map[string]struct{}) {
-	process := currentXrayProcess()
-	if process == nil {
+func (s *InboundService) RefreshLocalClientInbounds(process *xray.Process, onlineIPs map[string]map[string]struct{}) {
+	if process == nil || process != currentXrayProcess() {
 		return
 	}
 	obs, enabled := clientInboundTailer.poll()
