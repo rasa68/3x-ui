@@ -501,13 +501,69 @@ export interface BulkAdjustReport {
 export interface BulkAdjustResult {
   adjusted: number;
   externalLinks?: BulkExternalLinksResult | null;
+  nodePending?: boolean;
+  nodeResults?: ClientNodeApplyOutcome[];
   skipped?: BulkAdjustReport[];
+  skippedCount?: number;
+}
+
+export interface BulkAttachResult {
+  attached: string[];
+  errors: string[];
+  nodePending?: boolean;
+  nodeResults?: ClientNodeApplyOutcome[];
+  skipped: string[];
+}
+
+export interface BulkCreateReport {
+  email: string;
+  reason: string;
+}
+
+export interface BulkCreateResult {
+  created: number;
+  nodePending?: boolean;
+  nodeResults?: ClientNodeApplyOutcome[];
+  skipped?: BulkCreateReport[];
+}
+
+export interface BulkDeleteReport {
+  email: string;
+  reason: string;
+}
+
+export interface BulkDeleteResult {
+  deleted: number;
+  nodePending?: boolean;
+  nodeResults?: ClientNodeApplyOutcome[];
+  skipped?: BulkDeleteReport[];
+  skippedCount?: number;
+}
+
+export interface BulkDetachResult {
+  detached: string[];
+  errors: string[];
+  nodePending?: boolean;
+  nodeResults?: ClientNodeApplyOutcome[];
+  skipped: string[];
 }
 
 export interface BulkExternalLinksResult {
   added: number;
   errors: number;
   skipped: number;
+}
+
+export interface BulkSetEnableReport {
+  email: string;
+  reason: string;
+}
+
+export interface BulkSetEnableResult {
+  changed: number;
+  nodePending?: boolean;
+  nodeResults?: ClientNodeApplyOutcome[];
+  skipped?: BulkSetEnableReport[];
 }
 
 export interface Client {
@@ -558,11 +614,26 @@ export interface ClientChangeLog {
   source: string;
 }
 
+export interface ClientEmailSuggestions {
+  emails: string[];
+}
+
 export interface ClientInbound {
   clientId: number;
   createdAt: number;
   flowOverride: string;
   inboundId: number;
+}
+
+export interface ClientNodeApplyOutcome {
+  nodeId: number;
+  reason?: string;
+  status: string;
+}
+
+export interface ClientNodeApplyResponse {
+  nodePending?: boolean;
+  nodeResults?: ClientNodeApplyOutcome[];
 }
 
 export interface ClientNodeUsage {
@@ -719,6 +790,40 @@ export interface ClientsSummary {
   total: number;
 }
 
+export interface DetachCandidate {
+  comment: string;
+  email: string;
+  enable: boolean;
+  id: number;
+  inScope: boolean;
+}
+
+export interface DetachCandidatePage {
+  attached: number;
+  items: DetachCandidate[];
+  total: number;
+}
+
+export interface DetachJobStatus {
+  error?: string;
+  processed: number;
+  result?: DetachSelectionResult | null;
+  running: boolean;
+  total: number;
+}
+
+export interface DetachScopeSummary {
+  scopeToken: string;
+  total: number;
+}
+
+export interface DetachSelectionResult {
+  detached: number;
+  errors: number;
+  nodePending?: boolean;
+  skipped: number;
+}
+
 export interface ExternalLinkInput {
   enable?: boolean | null;
   expiryTime?: number;
@@ -768,6 +873,31 @@ export interface GeodataTokenIssue {
   file?: string;
   reason: string;
   token: string;
+}
+
+export interface GroupClientPage {
+  items: GroupClientRow[];
+  maxId?: number;
+  scopeToken?: string;
+  total: number;
+}
+
+export interface GroupClientRow {
+  comment: string;
+  email: string;
+  enable: boolean;
+  group: string;
+  id: number;
+  inScope: boolean;
+  subId: string;
+}
+
+export interface GroupClientSelection {
+  clientIds?: number[];
+  excludedClientIds?: number[];
+  mode: string;
+  scopeToken?: string;
+  search?: string;
 }
 
 export interface HappLinkResult {
@@ -914,6 +1044,12 @@ export interface InboundFallback {
   xver: number;
 }
 
+export interface InboundInfoPage {
+  inbound?: Inbound | null;
+  peerOffset: number;
+  totalPeers: number;
+}
+
 export interface InboundOption {
   awgServer?: ServerSettings | null;
   enable: boolean;
@@ -1029,6 +1165,7 @@ export interface Node {
   remark: string;
   scheme: string;
   status: string;
+  telemetry?: NodeTelemetry | null;
   tlsVerifyMode: string;
   transitive?: boolean;
   unavailableMetrics?: string[];
@@ -1056,10 +1193,28 @@ export interface NodeClientTraffic {
   up: number;
 }
 
+export interface NodeFleetCounts {
+  activeCount: number;
+  clientCount: number;
+  depletedCount: number;
+  disabledCount: number;
+  inboundCount: number;
+  onlineCount: number;
+}
+
 export interface NodeInboundTraffic {
   down: number;
   id: number;
   up: number;
+}
+
+export interface NodeMasterView {
+  counts: NodeFleetCounts;
+  panelVersion?: string;
+  telemetry?: NodeTelemetry | null;
+  xrayError?: string;
+  xrayState?: string;
+  xrayVersion?: string;
 }
 
 export interface NodeMutationRequest {
@@ -1081,6 +1236,12 @@ export interface NodeMutationRequest {
   tlsVerifyMode: string;
 }
 
+export interface NodeOverview {
+  fleet: NodeFleetCounts;
+  master: NodeMasterView;
+  nodes: NodeView | null[];
+}
+
 export interface NodeSnapshotAttachment {
   email: string;
   inboundId: number;
@@ -1089,6 +1250,26 @@ export interface NodeSnapshotAttachment {
 export interface NodeSnapshotStructure {
   attachments: NodeSnapshotAttachment[];
   inbounds: Inbound | null[];
+}
+
+export interface NodeTelemetry {
+  cpuPct?: number | null;
+  load1?: number | null;
+  load15?: number | null;
+  load5?: number | null;
+  logicalCores?: number | null;
+  memAvailableBytes?: number | null;
+  memTotalBytes?: number | null;
+  memUsedBytes?: number | null;
+  netDown?: number | null;
+  netUp?: number | null;
+  physicalCores?: number | null;
+  resourceScope?: string;
+  sampleAgeMillis?: number | null;
+  sampledAt: number;
+  tcpCount?: number | null;
+  udpCount?: number | null;
+  uptimeSecs?: number | null;
 }
 
 export interface NodeTrafficSnapshotV1 {
@@ -1140,6 +1321,7 @@ export interface NodeView {
   remark: string;
   scheme: string;
   status: string;
+  telemetry?: NodeTelemetry | null;
   tlsVerifyMode: string;
   transitive?: boolean;
   unavailableMetrics?: string[];
@@ -1255,6 +1437,15 @@ export interface RealityWatchStatus {
   target: string;
 }
 
+export interface RemoteInboundOption {
+  id: number;
+  listen: string;
+  port: number;
+  protocol: Protocol;
+  remark: string;
+  tag: string;
+}
+
 export interface ServerSettings {
   contentPaddingAddition?: string;
   disableCookies: boolean;
@@ -1339,6 +1530,7 @@ export interface Status {
   panelVersion: string;
   publicIP: unknown;
   resourceScope?: string;
+  sampleAgeMillis?: number | null;
   swap: unknown;
   tcpCount: number;
   udpCount: number;
