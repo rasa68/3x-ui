@@ -27,6 +27,7 @@ type XrayTrafficJob struct {
 
 type xrayTrafficSample struct {
 	id       string
+	core     *xray.Process
 	traffics []*xray.Traffic
 	clients  []*xray.ClientTraffic
 }
@@ -77,11 +78,12 @@ func NewXrayTrafficJob() *XrayTrafficJob {
 
 func (j *XrayTrafficJob) pollTraffic(collect func() ([]*xray.Traffic, []*xray.ClientTraffic, error)) (sample *xrayTrafficSample, needRestart, clientsDisabled bool) {
 	if j.pending == nil {
+		core := service.XrayProcess()
 		traffics, clients, err := collect()
 		if err != nil {
 			return nil, false, false
 		}
-		j.pending = &xrayTrafficSample{id: uuid.NewString(), traffics: traffics, clients: clients}
+		j.pending = &xrayTrafficSample{id: uuid.NewString(), core: core, traffics: traffics, clients: clients}
 	}
 	sample = j.pending
 	needRestart, clientsDisabled, err := j.inboundService.AddXrayTrafficBatch(sample.id, sample.traffics, sample.clients)
@@ -136,28 +138,31 @@ func (j *XrayTrafficJob) Run() {
 	// while a short-lived connection can close before this poll yet still show
 	// in the delta. Older cores fall back to deltas alone.
 	var onlineIPs map[string]map[string]struct{}
-	if onlineUsers, apiMode, ouErr := j.xrayService.GetOnlineUsers(); ouErr != nil {
-		logger.Debug("get online users from xray api failed:", ouErr)
-	} else if apiMode {
-		idleOnline := make([]string, 0, len(onlineUsers))
-		onlineIPs = make(map[string]map[string]struct{}, len(onlineUsers))
-		for _, u := range onlineUsers {
-			ips := make(map[string]struct{}, len(u.IPs))
-			for _, entry := range u.IPs {
-				ips[xray.NormalizeIP(entry.IP)] = struct{}{}
+	if sample.core == service.XrayProcess() {
+		if onlineUsers, apiMode, ouErr := j.xrayService.GetOnlineUsers(); ouErr != nil {
+			logger.Debug("get online users from xray api failed:", ouErr)
+		} else if apiMode {
+			idleOnline := make([]string, 0, len(onlineUsers))
+			onlineIPs = make(map[string]map[string]struct{}, len(onlineUsers))
+			for _, u := range onlineUsers {
+				ips := make(map[string]struct{}, len(u.IPs))
+				for _, entry := range u.IPs {
+					ips[xray.NormalizeIP(entry.IP)] = struct{}{}
+				}
+				onlineIPs[u.Email] = ips
+				if !deltaActive[u.Email] {
+					activeEmails = append(activeEmails, u.Email)
+					idleOnline = append(idleOnline, u.Email)
+				}
 			}
-			onlineIPs[u.Email] = ips
-			if !deltaActive[u.Email] {
-				activeEmails = append(activeEmails, u.Email)
-				idleOnline = append(idleOnline, u.Email)
+			// The traffic path only bumps last_online on a non-zero delta; keep the
+			// column fresh for clients kept online purely by a live connection.
+			if err := j.inboundService.BumpClientsLastOnline(idleOnline); err != nil {
+				logger.Warning("bump last online for connected clients failed:", err)
 			}
-		}
-		// The traffic path only bumps last_online on a non-zero delta; keep the
-		// column fresh for clients kept online purely by a live connection.
-		if err := j.inboundService.BumpClientsLastOnline(idleOnline); err != nil {
-			logger.Warning("bump last online for connected clients failed:", err)
 		}
 	}
+
 	// Pair the email signal with the inbound tags that moved bytes this poll.
 	// Xray's user>>>email counter aggregates across every inbound a client is
 	// attached to, so an online email alone can't say which inbound it used —
@@ -169,8 +174,8 @@ func (j *XrayTrafficJob) Run() {
 			activeInboundTags = append(activeInboundTags, tr.Tag)
 		}
 	}
-	j.inboundService.RefreshLocalOnlineClients(activeEmails, activeInboundTags)
-	j.inboundService.RefreshLocalClientInbounds(onlineIPs)
+	j.inboundService.PublishXrayOnlineClients(sample.core, activeEmails, activeInboundTags)
+	j.inboundService.RefreshLocalClientInbounds(sample.core, onlineIPs)
 
 	if !websocket.HasClients() {
 		return
