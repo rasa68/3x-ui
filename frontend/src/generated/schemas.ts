@@ -2,6 +2,17 @@
 export const SCHEMAS: Record<string, unknown> = {
   "AllSetting": {
     "properties": {
+      "clientTrafficAlertMB": {
+        "description": "A client is reported for using more than this many MB within this many minutes; 0 turns it off.",
+        "maximum": 104857600,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "clientTrafficAlertMinutes": {
+        "maximum": 1440,
+        "minimum": 0,
+        "type": "integer"
+      },
       "datepicker": {
         "type": "string"
       },
@@ -375,6 +386,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "inbound-first",
         "type": "string"
       },
+      "subHwidManualImportOnPage": {
+        "type": "boolean"
+      },
       "subHwidRejectWithConfig": {
         "type": "boolean"
       },
@@ -680,6 +694,8 @@ export const SCHEMAS: Record<string, unknown> = {
       }
     },
     "required": [
+      "clientTrafficAlertMB",
+      "clientTrafficAlertMinutes",
       "datepicker",
       "discordAdminIds",
       "discordBotBackup",
@@ -790,6 +806,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subHappTunType",
       "subHideSettings",
       "subHostSortMode",
+      "subHwidManualImportOnPage",
       "subHwidRejectWithConfig",
       "subIncyAnnounceUrl",
       "subIncyAppAutoDetect",
@@ -889,6 +906,17 @@ export const SCHEMAS: Record<string, unknown> = {
   },
   "AllSettingView": {
     "properties": {
+      "clientTrafficAlertMB": {
+        "description": "A client is reported for using more than this many MB within this many minutes; 0 turns it off.",
+        "maximum": 104857600,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "clientTrafficAlertMinutes": {
+        "maximum": 1440,
+        "minimum": 0,
+        "type": "integer"
+      },
       "datepicker": {
         "type": "string"
       },
@@ -1292,6 +1320,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "inbound-first",
         "type": "string"
       },
+      "subHwidManualImportOnPage": {
+        "type": "boolean"
+      },
       "subHwidRejectWithConfig": {
         "type": "boolean"
       },
@@ -1597,6 +1628,8 @@ export const SCHEMAS: Record<string, unknown> = {
       }
     },
     "required": [
+      "clientTrafficAlertMB",
+      "clientTrafficAlertMinutes",
       "datepicker",
       "discordAdminIds",
       "discordBotBackup",
@@ -1717,6 +1750,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subHappTunType",
       "subHideSettings",
       "subHostSortMode",
+      "subHwidManualImportOnPage",
       "subHwidRejectWithConfig",
       "subIncyAnnounceUrl",
       "subIncyAppAutoDetect",
@@ -4894,6 +4928,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": true,
         "type": "boolean"
       },
+      "tlsServerName": {
+        "description": "TlsServerName is a TLS inbound's serverName: the SNI its share links carry unless a host replaces it.",
+        "type": "string"
+      },
       "tuicServer": {
         "anyOf": [
           {
@@ -5118,6 +5156,40 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
+  "InboundTagChangeCheck": {
+    "description": "InboundTagChangeCheck reports advisory availability for a proposed tag and\ncounts of local template references to the inbound's current tag (not a guaranteed rewrite).",
+    "properties": {
+      "loopbackRefs": {
+        "description": "LoopbackRefs counts local loopback outbounds currently referencing the inbound's current tag.",
+        "example": 1,
+        "type": "integer"
+      },
+      "reason": {
+        "type": "string"
+      },
+      "routingRefs": {
+        "description": "RoutingRefs counts local routing rules currently referencing the inbound's current tag.",
+        "example": 2,
+        "type": "integer"
+      },
+      "unchanged": {
+        "example": false,
+        "type": "boolean"
+      },
+      "valid": {
+        "example": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "loopbackRefs",
+      "reason",
+      "routingRefs",
+      "unchanged",
+      "valid"
+    ],
+    "type": "object"
+  },
   "InboundTrafficSummary": {
     "properties": {
       "down": {
@@ -5227,6 +5299,151 @@ export const SCHEMAS: Record<string, unknown> = {
     "required": [
       "client",
       "seed"
+    ],
+    "type": "object"
+  },
+  "MasterRouting": {
+    "description": "MasterRouting holds the routing rules one master panel sent to this panel;\nRules is the JSON array merged ahead of this panel's own rules.",
+    "properties": {
+      "hash": {
+        "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "type": "string"
+      },
+      "masterGuid": {
+        "example": "6f0c2f0e-8a52-4b0e-9d5e-3f1c2a7b9e10",
+        "type": "string"
+      },
+      "rules": {
+        "example": "[{\"type\":\"field\",\"domain\":[\"geosite:category-ads-all\"],\"outboundTag\":\"blocked\"}]",
+        "type": "string"
+      },
+      "updatedAt": {
+        "example": 1700000000000,
+        "format": "int64",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "hash",
+      "masterGuid",
+      "rules",
+      "updatedAt"
+    ],
+    "type": "object"
+  },
+  "MasterRoutingAck": {
+    "description": "MasterRoutingAck is a node's answer to a routing push: the hash it now holds.",
+    "properties": {
+      "hash": {
+        "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "type": "string"
+      }
+    },
+    "required": [
+      "hash"
+    ],
+    "type": "object"
+  },
+  "MixedProxyAccount": {
+    "description": "MixedProxyAccount is one usable settings.accounts entry; Number is its 1-based position\nthere, so a malformed entry skipped before it leaves the numbering of the editor intact.",
+    "properties": {
+      "number": {
+        "example": 1,
+        "type": "integer"
+      },
+      "pass": {
+        "example": "example@pass",
+        "type": "string"
+      },
+      "user": {
+        "example": "alice",
+        "type": "string"
+      }
+    },
+    "required": [
+      "number",
+      "pass",
+      "user"
+    ],
+    "type": "object"
+  },
+  "MixedProxyEndpoint": {
+    "description": "MixedProxyEndpoint is one address the subscription advertises for the inbound, written\nhost:port with an IPv6 host in brackets.",
+    "properties": {
+      "address": {
+        "example": "proxy.example.com:8080",
+        "type": "string"
+      },
+      "links": {
+        "items": {
+          "$ref": "#/components/schemas/MixedProxyLink"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "address",
+      "links"
+    ],
+    "type": "object"
+  },
+  "MixedProxyLink": {
+    "description": "MixedProxyLink is one account's copy formats on an endpoint; Account 0 is the anonymous\nset of a noauth inbound, and Plain is \"\" when a colon would make it ambiguous.",
+    "properties": {
+      "account": {
+        "example": 1,
+        "type": "integer"
+      },
+      "http": {
+        "example": "http://alice:example%40pass@proxy.example.com:8080",
+        "type": "string"
+      },
+      "plain": {
+        "example": "proxy.example.com:8080:alice:example@pass",
+        "type": "string"
+      },
+      "socks5": {
+        "example": "socks5://alice:example%40pass@proxy.example.com:8080",
+        "type": "string"
+      },
+      "socks5h": {
+        "example": "socks5h://alice:example%40pass@proxy.example.com:8080",
+        "type": "string"
+      },
+      "telegram": {
+        "example": "https://t.me/socks?server=proxy.example.com\u0026port=8080\u0026user=alice\u0026pass=example%40pass",
+        "type": "string"
+      }
+    },
+    "required": [
+      "account",
+      "http",
+      "plain",
+      "socks5",
+      "socks5h",
+      "telegram"
+    ],
+    "type": "object"
+  },
+  "MixedProxyLinks": {
+    "description": "MixedProxyLinks is what the inbound info window copies for a Mixed (SOCKS/HTTP) inbound.",
+    "properties": {
+      "accounts": {
+        "items": {
+          "$ref": "#/components/schemas/MixedProxyAccount"
+        },
+        "type": "array"
+      },
+      "endpoints": {
+        "items": {
+          "$ref": "#/components/schemas/MixedProxyEndpoint"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "accounts",
+      "endpoints"
     ],
     "type": "object"
   },
@@ -5463,6 +5680,12 @@ export const SCHEMAS: Record<string, unknown> = {
       "remark": {
         "type": "string"
       },
+      "routingError": {
+        "type": "string"
+      },
+      "routingHash": {
+        "type": "string"
+      },
       "scheme": {
         "enum": [
           "http",
@@ -5470,6 +5693,10 @@ export const SCHEMAS: Record<string, unknown> = {
         ],
         "example": "https",
         "type": "string"
+      },
+      "sharedRouting": {
+        "description": "SharedRouting is the operator's choice; RoutingHash is what the node last\nconfirmed it holds, and RoutingError why the last delivery was refused.",
+        "type": "boolean"
       },
       "status": {
         "description": "Heartbeat-updated fields. UpdatedAt advances on every probe even when\nthe row is otherwise unchanged so the UI's \"last seen\" tooltip is\ntruthful without us having to read LastHeartbeat separately.\nonline|offline|unknown",
@@ -5563,7 +5790,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "pinnedCertSha256",
       "port",
       "remark",
+      "routingError",
+      "routingHash",
       "scheme",
+      "sharedRouting",
       "status",
       "tlsVerifyMode",
       "updatedAt",
@@ -6304,9 +6534,19 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "Primary edge",
         "type": "string"
       },
+      "routingError": {
+        "type": "string"
+      },
+      "routingHash": {
+        "type": "string"
+      },
       "scheme": {
         "example": "https",
         "type": "string"
+      },
+      "sharedRouting": {
+        "example": false,
+        "type": "boolean"
       },
       "status": {
         "example": "online",
@@ -6395,7 +6635,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "pinnedCertSha256",
       "port",
       "remark",
+      "routingError",
+      "routingHash",
       "scheme",
+      "sharedRouting",
       "status",
       "tlsVerifyMode",
       "updatedAt",
@@ -6403,6 +6646,69 @@ export const SCHEMAS: Record<string, unknown> = {
       "xrayError",
       "xrayState",
       "xrayVersion"
+    ],
+    "type": "object"
+  },
+  "OpenVPNFinding": {
+    "description": "OpenVPNFinding is the redacted subset of the library's diagnostic metadata.",
+    "properties": {
+      "capability": {
+        "type": "string"
+      },
+      "code": {
+        "type": "string"
+      },
+      "directive": {
+        "type": "string"
+      },
+      "line": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "capability",
+      "line"
+    ],
+    "type": "object"
+  },
+  "OpenVPNPreflightReport": {
+    "description": "OpenVPNPreflightReport contains only registry names, line numbers and stable codes.\nTerminal is the first strict validation failure, even if inspection also found it.",
+    "properties": {
+      "entries": {
+        "items": {
+          "$ref": "#/components/schemas/OpenVPNFinding"
+        },
+        "type": "array"
+      },
+      "inspected": {
+        "type": "boolean"
+      },
+      "terminal": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OpenVPNFinding"
+          },
+          {
+            "enum": [
+              null
+            ],
+            "nullable": true,
+            "type": "object"
+          }
+        ]
+      },
+      "truncated": {
+        "type": "boolean"
+      },
+      "validated": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "entries",
+      "inspected",
+      "truncated",
+      "validated"
     ],
     "type": "object"
   },
@@ -7097,6 +7403,43 @@ export const SCHEMAS: Record<string, unknown> = {
       "id",
       "key",
       "value"
+    ],
+    "type": "object"
+  },
+  "SharedRouting": {
+    "description": "SharedRouting is the rule list this panel keeps on the nodes it selects. Hash names\nthe enabled rules and is what a node's routingHash is compared with.",
+    "properties": {
+      "hash": {
+        "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "type": "string"
+      },
+      "nodeIds": {
+        "example": [
+          1,
+          2
+        ],
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "rules": {
+        "example": [
+          {
+            "comment": "Block ads",
+            "domain": [
+              "geosite:category-ads-all"
+            ],
+            "outboundTag": "blocked",
+            "type": "field"
+          }
+        ]
+      }
+    },
+    "required": [
+      "hash",
+      "nodeIds",
+      "rules"
     ],
     "type": "object"
   },

@@ -112,7 +112,12 @@ func (s *xrayLifecycle) noteLocalRevocation() {
 	s.mu.Lock()
 	s.configEpoch++
 	s.revocationGen++
+	s.startupCanceled = true
+	cancel := s.startupCancel
 	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 }
 
 func (s *xrayLifecycle) currentBuildState() (configEpoch, revocationGen uint64) {
@@ -154,9 +159,15 @@ func (s *xrayLifecycle) urgentLifecycleState(previous *xray.Process) bool {
 	}
 	running := previous != nil && previous.IsRunning()
 	s.mu.RLock()
+	launching := s.launching
+	stopUnconfirmed := s.stopUnconfirmed
 	urgent := s.unconfirmed || s.recovery != nil || (running && s.revocationGen > s.revocationClearedGen)
 	s.mu.RUnlock()
-	return urgent
+	return urgent ||
+		(launching != nil && launching.IsRunning()) ||
+		(stopUnconfirmed != nil && stopUnconfirmed.IsRunning()) ||
+		sessionCutoffFor(launching) ||
+		sessionCutoffFor(stopUnconfirmed)
 }
 
 func (s *xrayLifecycle) deferBeforeBuild(generation uint64, now time.Time) (time.Time, bool) {
@@ -263,14 +274,19 @@ func (r *xrayCandidateRejection) matches(config *xray.Config, generation uint64)
 	return r.sameConfig(config, generation) && r.dependencies == xrayCandidateDependencies(config)
 }
 
-func xrayBaseDependencyPaths() (map[string]struct{}, func(string)) {
+// xrayAssetDirs lists where the core looks for an asset, its own asset folder first.
+func xrayAssetDirs() []string {
 	binary := xray.GetBinaryPath()
-	paths := map[string]struct{}{binary: {}}
-	assetDir := platform.NewEnvFlag(platform.AssetLocation).GetValue(func() string { return filepath.Dir(binary) })
-	assetDirs := []string{assetDir}
+	dirs := []string{platform.NewEnvFlag(platform.AssetLocation).GetValue(func() string { return filepath.Dir(binary) })}
 	if runtime.GOOS != "windows" {
-		assetDirs = append(assetDirs, "/usr/local/share/xray", "/usr/share/xray", "/opt/share/xray")
+		dirs = append(dirs, "/usr/local/share/xray", "/usr/share/xray", "/opt/share/xray")
 	}
+	return dirs
+}
+
+func xrayBaseDependencyPaths() (map[string]struct{}, func(string)) {
+	paths := map[string]struct{}{xray.GetBinaryPath(): {}}
+	assetDirs := xrayAssetDirs()
 	asset := func(name string) {
 		if name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, "\\:") {
 			for _, directory := range assetDirs {
@@ -307,21 +323,30 @@ func xrayBaseDependencies() [32]byte {
 // Hash only file metadata, without reading certificate keys or logging paths.
 func xrayCandidateDependencies(config *xray.Config) [32]byte {
 	paths, asset := xrayBaseDependencyPaths()
-	if config != nil {
-		scan := func(raw []byte) {
-			var value any
-			if json.Unmarshal(raw, &value) == nil {
-				collectXrayCandidateFiles(value, paths, asset)
-			}
-		}
-		for _, raw := range [][]byte{config.RouterConfig, config.DNSConfig, config.Transport, config.OutboundConfigs} {
-			scan(raw)
-		}
-		for _, inbound := range config.InboundConfigs {
-			scan(inbound.StreamSettings)
+	scanXrayConfigFiles(config, paths, asset)
+	return hashDependencyPaths(paths)
+}
+
+// scanXrayConfigFiles walks every section of a config that can name a file on disk:
+// certificates go to paths, and each geo database a rule names goes to asset.
+func scanXrayConfigFiles(config *xray.Config, paths map[string]struct{}, asset func(string)) {
+	if config == nil {
+		return
+	}
+	scan := func(raw []byte) {
+		var value any
+		if json.Unmarshal(raw, &value) == nil {
+			collectXrayCandidateFiles(value, paths, asset)
 		}
 	}
-	return hashDependencyPaths(paths)
+	for _, raw := range [][]byte{config.RouterConfig, config.DNSConfig, config.Transport, config.OutboundConfigs} {
+		scan(raw)
+	}
+	for _, inbound := range config.InboundConfigs {
+		scan(inbound.StreamSettings)
+		// domainsExcluded and ipsExcluded take the same geo tokens as a routing rule.
+		scan(inbound.Sniffing)
+	}
 }
 
 func collectXrayCandidateFiles(value any, paths map[string]struct{}, asset func(string)) {
@@ -346,7 +371,8 @@ func collectXrayCandidateFiles(value any, paths map[string]struct{}, asset func(
 		if !found {
 			return
 		}
-		switch strings.ToLower(prefix) {
+		// The core strips any leading "!" of an ip rule before it reads the prefix.
+		switch strings.ToLower(strings.TrimLeft(prefix, "!")) {
 		case "ext", "ext-ip", "ext-domain", "ext-site":
 			if name, _, ok := strings.Cut(rule, ":"); ok {
 				asset(name)
@@ -370,5 +396,7 @@ func (s *xrayLifecycle) clearCandidateRejection() {
 	defer s.mu.Unlock()
 	s.rejection = nil
 	s.buildFailure = nil
-	s.heldBack = ""
+	// An accepted candidate refutes only the mismatch cause; ownership,
+	// TUIC, unreaped, unconfirmed, and recovery causes keep their own slots.
+	s.causes.mismatch = ""
 }

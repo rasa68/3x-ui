@@ -58,7 +58,7 @@ interface SubSettings {
   enable: boolean;
   subURI: string;
   subJsonURI: string;
-  subQueryParams: string;
+  subQueryParams?: string;
   subJsonEnable: boolean;
   subClashURI: string;
   subClashEnable: boolean;
@@ -311,11 +311,12 @@ export default function ClientInfoModal({
         }
         footer={null}
         width={640}
+        classNames={{ body: 'client-info-body' }}
         onCancel={() => onOpenChange(false)}
       >
         {client && (
           <>
-            <table className="info-table block">
+            <table className="client-info-table">
               <tbody>
                 <tr>
                   <td>{t('pages.clients.online')}</td>
@@ -325,10 +326,16 @@ export default function ClientInfoModal({
                     ) : (
                       <Tag>{t('pages.clients.offline')}</Tag>
                     )}
-                    <span className="hint">
-                      {t('lastOnline')}: {dateLabel(traffic?.lastOnline)}
-                      {' · '}
-                      {t('lastSubFetch')}: {dateLabel(traffic?.lastSubFetch)}
+                    <span className="hint last-seen">
+                      <span className="last-seen-item">
+                        {t('lastOnline')}:{' '}
+                        <span className="last-seen-date">{dateLabel(traffic?.lastOnline)}</span>
+                      </span>
+                      <span className="last-seen-separator"> · </span>
+                      <span className="last-seen-item">
+                        {t('lastSubFetch')}:{' '}
+                        <span className="last-seen-date">{dateLabel(traffic?.lastSubFetch)}</span>
+                      </span>
                     </span>
                   </td>
                 </tr>
@@ -353,30 +360,38 @@ export default function ClientInfoModal({
                 <tr>
                   <td>{t('pages.clients.subId')}</td>
                   <td>
-                    <Tag className="info-large-tag">{client.subId || '-'}</Tag>
-                    {client.subId && (
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<CopyOutlined aria-hidden />}
-                        aria-label={t('copy')}
-                        onClick={() => copyValue(client.subId!)}
-                      />
-                    )}
+                    <span className="info-copy-value">
+                      <Tag className="info-large-tag" title={client.subId || undefined}>
+                        {client.subId || '-'}
+                      </Tag>
+                      {client.subId && (
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<CopyOutlined aria-hidden />}
+                          aria-label={t('copy')}
+                          onClick={() => copyValue(client.subId!)}
+                        />
+                      )}
+                    </span>
                   </td>
                 </tr>
                 {client.uuid && (
                   <tr>
                     <td>{t('pages.clients.uuid')}</td>
                     <td>
-                      <Tag className="info-large-tag">{client.uuid}</Tag>
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<CopyOutlined aria-hidden />}
-                        aria-label={t('copy')}
-                        onClick={() => copyValue(client.uuid!)}
-                      />
+                      <span className="info-copy-value">
+                        <Tag className="info-large-tag" title={client.uuid}>
+                          {client.uuid}
+                        </Tag>
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<CopyOutlined aria-hidden />}
+                          aria-label={t('copy')}
+                          onClick={() => copyValue(client.uuid!)}
+                        />
+                      </span>
                     </td>
                   </tr>
                 )}
@@ -384,14 +399,18 @@ export default function ClientInfoModal({
                   <tr>
                     <td>{t('password')}</td>
                     <td>
-                      <Tag className="info-large-tag">{client.password}</Tag>
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<CopyOutlined aria-hidden />}
-                        aria-label={t('copy')}
-                        onClick={() => copyValue(client.password!)}
-                      />
+                      <span className="info-copy-value">
+                        <Tag className="info-large-tag" title={client.password}>
+                          {client.password}
+                        </Tag>
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<CopyOutlined aria-hidden />}
+                          aria-label={t('copy')}
+                          onClick={() => copyValue(client.password!)}
+                        />
+                      </span>
                     </td>
                   </tr>
                 )}
@@ -399,14 +418,18 @@ export default function ClientInfoModal({
                   <tr>
                     <td>{t('pages.clients.auth')}</td>
                     <td>
-                      <Tag className="info-large-tag">{client.auth}</Tag>
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<CopyOutlined aria-hidden />}
-                        aria-label={t('copy')}
-                        onClick={() => copyValue(client.auth!)}
-                      />
+                      <span className="info-copy-value">
+                        <Tag className="info-large-tag" title={client.auth}>
+                          {client.auth}
+                        </Tag>
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<CopyOutlined aria-hidden />}
+                          aria-label={t('copy')}
+                          onClick={() => copyValue(client.auth!)}
+                        />
+                      </span>
                     </td>
                   </tr>
                 )}
@@ -530,7 +553,7 @@ export default function ClientInfoModal({
                   <tr>
                     <td>{t('pages.clients.comment')}</td>
                     <td>
-                      <Tag className="info-large-tag">{client.comment}</Tag>
+                      <Tag className="info-comment-tag">{client.comment}</Tag>
                     </td>
                   </tr>
                 )}
