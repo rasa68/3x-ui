@@ -1288,7 +1288,7 @@ func (s *ClientService) updateInboundClient(inboundSvc *InboundService, data *mo
 				if e := tx.Model(&model.ClientRecord{}).Where("email = ?", oldEmail).Update("email", clients[0].Email).Error; e != nil {
 					return e
 				}
-				if e := renameClientHistoryTx(tx, oldEmail, clients[0].Email, clientChangeSourcePanel); e != nil {
+				if e := renameClientHistoryTx(tx, oldEmail, clients[0].Email, clientChangeSourcePanel, false); e != nil {
 					return e
 				}
 			}
@@ -1617,11 +1617,11 @@ func (s *ClientService) delInboundClientByEmail(ctx context.Context, inboundSvc 
 }
 
 func (s *ClientService) SetClientTelegramUserID(inboundSvc *InboundService, trafficId int, tgId int64) (bool, error) {
-	traffic, inbound, err := inboundSvc.GetClientInboundByTrafficID(trafficId)
+	traffic, inboundID, err := inboundSvc.getClientInboundIDByTrafficID(trafficId)
 	if err != nil {
 		return false, err
 	}
-	if inbound == nil {
+	if inboundID == 0 {
 		return false, common.NewError("Inbound Not Found For Traffic ID:", trafficId)
 	}
 

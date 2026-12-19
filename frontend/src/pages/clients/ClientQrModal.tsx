@@ -33,7 +33,7 @@ interface SubSettings {
   happLinkEnable?: boolean;
   subURI: string;
   subJsonURI: string;
-  subQueryParams: string;
+  subQueryParams?: string;
   subJsonEnable: boolean;
   publicHost?: string;
 }
