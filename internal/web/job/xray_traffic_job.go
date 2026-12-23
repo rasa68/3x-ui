@@ -30,7 +30,12 @@ type XrayTrafficJob struct {
 	externalInform  externalTrafficInform
 	clockFn         func() time.Time
 	presenceDiag    xrayPresenceDiag
+	lastIdleBump    map[string]time.Time
 }
+
+var idleLastOnlineBumpTimeout = 2 * time.Second
+
+const idleLastOnlineBumpInterval = 30 * time.Second
 
 type xrayTrafficSample struct {
 	id          string
@@ -151,6 +156,70 @@ func (j *XrayTrafficJob) now() time.Time {
 		return j.clockFn()
 	}
 	return time.Now()
+}
+
+func (j *XrayTrafficJob) collectOnlineUsers(expected *xray.Process, diag *xrayPresenceAttempt) ([]string, time.Time, *xray.Process) {
+	connEmails, _, queryAt, producer := j.collectOnlineUsersWithIPs(expected, diag)
+	return connEmails, queryAt, producer
+}
+
+func (j *XrayTrafficJob) collectOnlineUsersWithIPs(expected *xray.Process, diag *xrayPresenceAttempt) ([]string, map[string]map[string]struct{}, time.Time, *xray.Process) {
+	queryAt := j.now()
+	onlineStarted := time.Now()
+	onlineUsers, apiMode, producer, ouErr := j.xrayService.GetOnlineUsersWithProcess()
+	if diag != nil {
+		diag.online = time.Since(onlineStarted)
+	}
+	if ouErr != nil {
+		logger.Debug("get online users from xray api failed:", ouErr)
+		return nil, nil, time.Time{}, nil
+	}
+	if !apiMode || producer == nil || producer != service.XrayProcess() || !producer.IsRunning() {
+		return nil, nil, time.Time{}, nil
+	}
+	if expected != nil && producer != expected {
+		return nil, nil, time.Time{}, nil
+	}
+	connEmails := make([]string, 0, len(onlineUsers))
+	onlineIPs := make(map[string]map[string]struct{}, len(onlineUsers))
+	seenOnline := make(map[string]struct{}, len(onlineUsers))
+	for _, u := range onlineUsers {
+		if u.Email == "" {
+			continue
+		}
+		ips := onlineIPs[u.Email]
+		if ips == nil {
+			ips = make(map[string]struct{}, len(u.IPs))
+		}
+		for _, entry := range u.IPs {
+			ips[xray.NormalizeIP(entry.IP)] = struct{}{}
+		}
+		onlineIPs[u.Email] = ips
+		if _, dup := seenOnline[u.Email]; dup {
+			continue
+		}
+		seenOnline[u.Email] = struct{}{}
+		connEmails = append(connEmails, u.Email)
+	}
+	return connEmails, onlineIPs, queryAt, producer
+}
+
+func (j *XrayTrafficJob) dueIdleLastOnline(emails []string, now time.Time) []string {
+	for email, at := range j.lastIdleBump {
+		if now.Before(at) || now.Sub(at) >= idleLastOnlineBumpInterval {
+			delete(j.lastIdleBump, email)
+		}
+	}
+	if len(emails) == 0 {
+		return nil
+	}
+	due := make([]string, 0, len(emails))
+	for _, email := range emails {
+		if _, recent := j.lastIdleBump[email]; !recent {
+			due = append(due, email)
+		}
+	}
+	return due
 }
 
 type trafficCollectFunc func() ([]*xray.Traffic, []*xray.ClientTraffic, *xray.Process, xray.TrafficCoverage, error)
@@ -285,6 +354,15 @@ func (j *XrayTrafficJob) Run() {
 					diag.sampleAge = max(0, j.now().Sub(j.pending.collectedAt))
 					diag.hasSampleAge = true
 				}
+				connEmails, connAt, connCore := j.collectOnlineUsers(nil, &diag)
+				if connCore != nil && !connAt.IsZero() {
+					diag.hasConns = true
+					j.inboundService.PublishXrayOnlineSample(connCore, xray.XrayOnlineSample{
+						ConnectionEmails: connEmails,
+						ConnectionAt:     connAt.UnixMilli(),
+						HasConnections:   true,
+					}, j.now().UnixMilli())
+				}
 			} else {
 				diag.outcome = "collect_failed"
 			}
@@ -317,39 +395,13 @@ func (j *XrayTrafficJob) Run() {
 		onlineIPs  map[string]map[string]struct{}
 	)
 	if sample.core != nil && sample.core == service.XrayProcess() {
-		queryAt := j.now()
-		onlineStarted := time.Now()
-		onlineUsers, apiMode, producer, ouErr := j.xrayService.GetOnlineUsersWithProcess()
-		diag.online = time.Since(onlineStarted)
-		if ouErr != nil {
-			logger.Debug("get online users from xray api failed:", ouErr)
-		} else if apiMode && producer != nil && producer == sample.core && producer == service.XrayProcess() && producer.IsRunning() {
-			connCore = producer
-			connAt = queryAt
-			connEmails = make([]string, 0, len(onlineUsers))
-			idleOnline = make([]string, 0, len(onlineUsers))
-			onlineIPs = make(map[string]map[string]struct{}, len(onlineUsers))
-			seenOnline := make(map[string]struct{}, len(onlineUsers))
-			for _, u := range onlineUsers {
-				if u.Email == "" {
-					continue
-				}
-				ips := onlineIPs[u.Email]
-				if ips == nil {
-					ips = make(map[string]struct{}, len(u.IPs))
-				}
-				for _, entry := range u.IPs {
-					ips[xray.NormalizeIP(entry.IP)] = struct{}{}
-				}
-				onlineIPs[u.Email] = ips
-				if _, dup := seenOnline[u.Email]; dup {
-					continue
-				}
-				seenOnline[u.Email] = struct{}{}
-				connEmails = append(connEmails, u.Email)
-				if !deltaActive[u.Email] {
-					activeEmails = append(activeEmails, u.Email)
-					idleOnline = append(idleOnline, u.Email)
+		connEmails, onlineIPs, connAt, connCore = j.collectOnlineUsersWithIPs(sample.core, &diag)
+		if connCore != nil {
+			idleOnline = make([]string, 0, len(connEmails))
+			for _, email := range connEmails {
+				if !deltaActive[email] {
+					activeEmails = append(activeEmails, email)
+					idleOnline = append(idleOnline, email)
 				}
 			}
 		}
@@ -405,13 +457,24 @@ func (j *XrayTrafficJob) Run() {
 	}
 	j.inboundService.RefreshLocalClientInbounds(sample.core, onlineIPs)
 
-	// The traffic path only bumps last_online on a non-zero delta; keep it fresh for idle connections.
-	if len(idleOnline) > 0 {
+	// The traffic path only bumps last_online on a non-zero delta; coalesce and bound idle bumps.
+	bumpAt := j.now()
+	if due := j.dueIdleLastOnline(idleOnline, bumpAt); len(due) > 0 {
 		bumpStarted := time.Now()
-		if err := j.inboundService.BumpClientsLastOnline(idleOnline); err != nil {
-			logger.Warning("bump last online for connected clients failed:", err)
-		}
+		bumpCtx, cancel := context.WithTimeout(context.Background(), idleLastOnlineBumpTimeout)
+		err := j.inboundService.BumpClientsLastOnlineContext(bumpCtx, due)
+		cancel()
 		diag.bump = time.Since(bumpStarted)
+		if err != nil {
+			logger.Warning("bump last online for connected clients failed:", err)
+		} else {
+			if j.lastIdleBump == nil {
+				j.lastIdleBump = make(map[string]time.Time, len(due))
+			}
+			for _, email := range due {
+				j.lastIdleBump[email] = bumpAt
+			}
+		}
 	}
 
 	if !websocket.HasClients() {
