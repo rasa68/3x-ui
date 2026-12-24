@@ -557,7 +557,7 @@ fi
 			}
 			if tc.mode == "compact_tag" || tc.mode == "pretty_tag" {
 				if !strings.Contains(events, "archive-download ") ||
-					!strings.Contains(events, "https://github.com/MHSanaei/3x-ui/releases/download/v3.8.0/x-ui-linux-") ||
+					!strings.Contains(events, "https://github.com/rasa68/3x-ui/releases/download/v3.8.0/x-ui-linux-") ||
 					!strings.Contains(events, ".tar.gz") {
 					t.Errorf("latest response did not download the expected release URL: %q", events)
 				}
