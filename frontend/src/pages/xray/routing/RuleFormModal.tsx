@@ -1,3 +1,5 @@
+import { outboundTagOptions } from '@/lib/xray/outbound-tag-options';
+import type { OutboundAvailability } from '@/lib/xray/outbound-availability';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -68,6 +70,7 @@ interface RuleFormModalProps {
   inboundTags: string[];
   outboundTags: string[];
   balancerTags: string[];
+  availability?: OutboundAvailability;
   // A rule shared with nodes: no inbound tags, and targets are typed because they live on the nodes.
   shared?: boolean;
   // Tags of the other rules: the core refuses a config in which two rules share one.
@@ -212,6 +215,7 @@ export default function RuleFormModal({
   rule,
   inboundTags,
   outboundTags,
+  availability,
   balancerTags,
   shared,
   takenRuleTags = [],
@@ -224,6 +228,7 @@ export default function RuleFormModal({
   const initialMatchersRef = useRef<MatcherSnapshot | null>(null);
   const [formError, setFormError] = useState('');
   const [attrErrors, setAttrErrors] = useState<string[]>([]);
+  const [checkingAttrs, setCheckingAttrs] = useState(false);
 
   const openRule = open ? rule : undefined;
   const [checkedRule, setCheckedRule] = useState<typeof openRule>(undefined);
@@ -408,9 +413,12 @@ export default function RuleFormModal({
       });
       if (problems.length > 0) return;
       if (v.attrs.length > 0) {
+        // Until the panel answers the dialog takes no second confirm and does not close.
+        setCheckingAttrs(true);
         const errors = await Promise.all(
           v.attrs.map(([name, pattern]) => (name ? validateGoRegex(pattern) : '')),
         );
+        setCheckingAttrs(false);
         setAttrErrors(errors);
         if (errors.some(Boolean)) return;
       }
@@ -431,6 +439,7 @@ export default function RuleFormModal({
       cancelText={t('close')}
       mask={{ closable: false }}
       width={640}
+      confirmLoading={checkingAttrs}
       onOk={submit}
       onCancel={onClose}
     >
@@ -610,7 +619,14 @@ export default function RuleFormModal({
               <AutoComplete options={outboundTags.map((tag) => ({ value: tag }))} />
             ) : (
               <Select
-                options={outboundTags.map((tag) => ({ value: tag, label: tag || '(none)' }))}
+                options={[
+                  { value: '', label: '(none)' },
+                  ...outboundTagOptions(
+                    outboundTags.filter(Boolean),
+                    availability?.outbounds,
+                    t('disabled'),
+                  ),
+                ]}
               />
             )}
           </FormField>
@@ -624,7 +640,14 @@ export default function RuleFormModal({
               <AutoComplete options={balancerTags.map((tag) => ({ value: tag }))} />
             ) : (
               <Select
-                options={balancerTags.map((tag) => ({ value: tag, label: tag || '(none)' }))}
+                options={[
+                  { value: '', label: '(none)' },
+                  ...outboundTagOptions(
+                    balancerTags.filter(Boolean),
+                    availability?.balancers,
+                    t('disabled'),
+                  ),
+                ]}
               />
             )}
           </FormField>
