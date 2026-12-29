@@ -1264,7 +1264,14 @@ type ClientHwid struct {
 	DeviceOS    string `json:"deviceOs" gorm:"column:device_os"`
 	OsVersion   string `json:"osVersion" gorm:"column:os_version"`
 	DeviceModel string `json:"deviceModel" gorm:"column:device_model"`
-	ClientApp   string `json:"clientApp" gorm:"column:client_app"`
+	ClientApp      string `json:"clientApp" gorm:"column:client_app"`
+	LastNetPrefix  string `json:"lastNetPrefix" gorm:"column:last_net_prefix"`
+	AcceptLang     string `json:"acceptLang" gorm:"column:accept_lang"`
+	SubFormat      string `json:"subFormat" gorm:"column:sub_format"`
+	TlsFingerprint string `json:"tlsFingerprint" gorm:"column:tls_fp"`
+	Confidence     string `json:"confidence" gorm:"column:confidence"`
+	SeenCount      int    `json:"seenCount" gorm:"column:seen_count;not null;default:1"`
+	NetChanges     int    `json:"netChanges" gorm:"column:net_changes;not null;default:0"`
 	// Estimated rows are fingerprints of requests that sent no HWID; they are
 	// listed for visibility only and never count toward the device limit.
 	Estimated bool `json:"estimated" gorm:"column:estimated;not null;default:false"`

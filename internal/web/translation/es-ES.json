@@ -1238,7 +1238,18 @@
       "fieldGroup": "Grupo",
       "changes": "Cambios",
       "hwidEstimated": "Estimado (sin HWID)",
-      "blockEstimatedHwidConfirm": "Este dispositivo no envió HWID. Bloquearlo rechaza toda solicitud de suscripción sin HWID de la misma aplicación, modelo y sistema en esta suscripción."
+      "blockEstimatedHwidConfirm": "Este dispositivo no envió HWID. Bloquearlo rechaza toda solicitud de suscripción sin HWID de la misma aplicación, modelo y sistema en esta suscripción.",
+      "hwidConfidenceLow": "Confianza baja",
+      "hwidConfidenceMedium": "Confianza media",
+      "hwidConfidenceHigh": "Confianza alta",
+      "hwidNetwork": "Red",
+      "hwidFormat": "Formato",
+      "hwidLanguage": "Idioma",
+      "hwidSeenCount": "Visto",
+      "hwidNetChanges": "Cambios de red",
+      "hwidTlsFingerprint": "Huella TLS",
+      "hwidActiveOnline": "Activo en Xray",
+      "hwidLiveNetsWarning": "Redes activas en Xray ({count}): {nets} no coinciden con ningún dispositivo listado."
     },
     "groups": {
       "name": "Nombre",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. Instala <b>Hiddify</b> (AppImage) o <b>Nekoray</b>.\n2. Abre la página de enlaces de suscripción en este bot y copia tu URL.\n3. En la app, añade una suscripción y pega la URL.\n4. Actualiza la suscripción, elige un servidor y conéctate.",
       "hwidSummary": "🔐 Límite HWID: {{ .Limit }} · Dispositivos registrados: {{ .Count }}\n\n",
       "hwidEstimated": "estimado",
-      "subLeakDetected": "Posible suscripción compartida: {{ .Count }} direcciones distintas (límite {{ .Limit }}) en {{ .Hours }} horas"
+      "subLeakDetected": "Posible suscripción compartida: {{ .Count }} direcciones distintas (límite {{ .Limit }}) en {{ .Hours }} horas",
+      "hwidConfidenceLow": "baja",
+      "hwidConfidenceMedium": "media",
+      "hwidConfidenceHigh": "alta",
+      "hwidLiveNetsHint": "Redes activas de Xray: {{ .Count }} (sin coincidencia: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Cerrar Teclado",

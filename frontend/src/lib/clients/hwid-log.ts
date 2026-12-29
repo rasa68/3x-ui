@@ -1,5 +1,7 @@
 // Shape of one entry in a client's HWID (registered-device) log, as returned
 // by POST /panel/api/clients/hwids/:email.
+export type HwidConfidence = 'low' | 'medium' | 'high';
+
 export type ClientHwidInfo = {
   id: number;
   blocked: boolean;
@@ -10,6 +12,16 @@ export type ClientHwidInfo = {
   osVersion: string;
   deviceModel: string;
   clientApp?: string;
+  lastNetPrefix?: string;
+  acceptLang?: string;
+  subFormat?: string;
+  tlsFingerprint?: string;
+  confidence?: HwidConfidence;
+  seenCount?: number;
+  netChanges?: number;
+  activeOnNetwork?: boolean;
+  liveNetCount?: number;
+  unmatchedLiveNets?: string[];
   estimated?: boolean;
   fingerprint: string;
 };

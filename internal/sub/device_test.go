@@ -32,6 +32,12 @@ func TestResolveDeviceFromUserAgent(t *testing.T) {
 		{"generic app fallback", "MyVPN/3.2.1 (custom)", d("", "", "", "MyVPN 3.2.1")},
 		{"flclash is not plain clash", "FlClash/0.8.60", d("", "", "", "FlClash 0.8.60")},
 		{"matsuri", "Matsuri/0.8.1 Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A)", d("Google Pixel 7", "Android", "13", "Matsuri 0.8.1")},
+		{"sing-box SFI", "SFI/1.10.0 (iPhone16,1; iOS 18.0)", d("iPhone 15 Pro", "iOS", "18.0", "sing-box (SFI) 1.10.0")},
+		{"incy", "Incy/1.2.3 CFNetwork/1496 Darwin/23.5.0", d("", "iOS", "17", "Incy 1.2.3")},
+		{"v2rayTun", "v2rayTun/2.4.1 (Android 14; 2312DRA50G)", d("Xiaomi 2312DRA50G", "Android", "14", "v2rayTun 2.4.1")},
+		{"huawei code", "v2rayNG/1.9.0 (Linux; Android 12; ALT-L29 Build/HUAWEIALT-L29)", d("Huawei/Honor ALT-L29", "Android", "12", "v2rayNG 1.9.0")},
+		{"koala clash", "Koala Clash/0.2.5", d("", "", "", "Koala Clash 0.2.5")},
+		{"clashx pro", "ClashX Pro/1.118.0", d("", "", "", "ClashX 1.118.0")},
 		{"passwall without version", "PassWall subscription fetch", d("", "", "", "PassWall")},
 		{"empty", "", d("", "", "", "")},
 	}
@@ -106,6 +112,37 @@ func TestHwidRequestFromContext(t *testing.T) {
 		got := hwidRequestFromContext(newHwidTestContext("/sub/x", map[string]string{"Device-Id": "hdr-device-1", "X-Client-OS": "Android", "X-Client-App": "Custom 2.0"}))
 		if got.Hwid != "hdr-device-1" || got.DeviceOS != "Android" || got.ClientApp != "Custom 2.0" {
 			t.Errorf("got %+v", got)
+		}
+	})
+	t.Run("client hints and accept language", func(t *testing.T) {
+		got := hwidRequestFromContextWithOptions(newHwidTestContext("/sub/x?device_os=&os_version=", map[string]string{
+			"User-Agent":                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+			"Sec-CH-UA-Platform-Version": `"15.0.0"`,
+			"Accept-Language":            "fa-IR,fa;q=0.9,en-US;q=0.8",
+		}), "clash", "")
+		if got.DeviceOS != "Windows" || got.OsVersion != "11" || got.AcceptLang != "fa-ir" || got.SubFormat != "clash" {
+			t.Errorf("got %+v", got)
+		}
+	})
+	t.Run("trusted proxy resolves real ip and tls fp", func(t *testing.T) {
+		untrusted := newHwidTestContext("/sub/x", map[string]string{
+			"X-Forwarded-For": "203.0.113.5",
+			"CF-JA4":          "t13d1516h2_spoofed_111111111111",
+		})
+		untrusted.Request.RemoteAddr = "198.51.100.7:12345"
+		gotU := hwidRequestFromContextWithOptions(untrusted, "raw", "127.0.0.1/32")
+		if gotU.ClientIP != "198.51.100.7" || gotU.TlsFingerprint != "" {
+			t.Errorf("untrusted proxy leaked spoofed headers: %+v", gotU)
+		}
+
+		trusted := newHwidTestContext("/sub/x", map[string]string{
+			"CF-Connecting-IP": "203.0.113.9",
+			"CF-JA4":           "t13d1516h2_real12345678_abcdef123456",
+		})
+		trusted.Request.RemoteAddr = "127.0.0.1:44321"
+		gotT := hwidRequestFromContextWithOptions(trusted, "raw", "127.0.0.1/32")
+		if gotT.ClientIP != "203.0.113.9" || gotT.TlsFingerprint != "t13d1516h2_real12345678_abcdef123456" {
+			t.Errorf("trusted proxy ignored headers: %+v", gotT)
 		}
 	})
 }

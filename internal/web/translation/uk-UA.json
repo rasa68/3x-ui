@@ -1238,7 +1238,18 @@
       "fieldGroup": "Група",
       "changes": "Зміни",
       "hwidEstimated": "Орієнтовно (без HWID)",
-      "blockEstimatedHwidConfirm": "Цей пристрій не надіслав HWID. Блокування відхиляє всі запити підписки без HWID від того самого застосунку, моделі та системи в цій підписці."
+      "blockEstimatedHwidConfirm": "Цей пристрій не надіслав HWID. Блокування відхиляє всі запити підписки без HWID від того самого застосунку, моделі та системи в цій підписці.",
+      "hwidConfidenceLow": "Низька впевненість",
+      "hwidConfidenceMedium": "Середня впевненість",
+      "hwidConfidenceHigh": "Висока впевненість",
+      "hwidNetwork": "Мережа",
+      "hwidFormat": "Формат",
+      "hwidLanguage": "Мова",
+      "hwidSeenCount": "Запитів",
+      "hwidNetChanges": "Змін мережі",
+      "hwidTlsFingerprint": "Відбиток TLS",
+      "hwidActiveOnline": "Активний в Xray",
+      "hwidLiveNetsWarning": "Активні мережі Xray ({count}): {nets} не збігаються з жодним пристроєм у списку."
     },
     "groups": {
       "name": "Назва",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. Встановіть <b>Hiddify</b> (AppImage) або <b>Nekoray</b>.\n2. Відкрийте сторінку посилань підписки в цьому боті та скопіюйте своє посилання.\n3. У застосунку додайте підписку та вставте посилання.\n4. Оновіть підписку, оберіть сервер і підключіться.",
       "hwidSummary": "🔐 Ліміт HWID: {{ .Limit }} · Зареєстровано пристроїв: {{ .Count }}\n\n",
       "hwidEstimated": "орієнтовно",
-      "subLeakDetected": "Можливе спільне використання: {{ .Count }} різних адрес (межа {{ .Limit }}) за {{ .Hours }} год."
+      "subLeakDetected": "Можливе спільне використання: {{ .Count }} різних адрес (межа {{ .Limit }}) за {{ .Hours }} год.",
+      "hwidConfidenceLow": "низька",
+      "hwidConfidenceMedium": "середня",
+      "hwidConfidenceHigh": "висока",
+      "hwidLiveNetsHint": "Активні мережі Xray: {{ .Count }} (без збігу: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Закрити клавіатуру",

@@ -1238,7 +1238,18 @@
       "fieldGroup": "Group",
       "changes": "Changes",
       "hwidEstimated": "Estimated (no HWID sent)",
-      "blockEstimatedHwidConfirm": "This device sent no HWID. Blocking rejects every subscription request without a HWID from the same app, model and system on this subscription."
+      "blockEstimatedHwidConfirm": "This device sent no HWID. Blocking rejects every subscription request without a HWID from the same app, model and system on this subscription.",
+      "hwidConfidenceLow": "Low confidence",
+      "hwidConfidenceMedium": "Medium confidence",
+      "hwidConfidenceHigh": "High confidence",
+      "hwidNetwork": "Network",
+      "hwidFormat": "Format",
+      "hwidLanguage": "Language",
+      "hwidSeenCount": "Seen",
+      "hwidNetChanges": "Network changes",
+      "hwidTlsFingerprint": "TLS fingerprint",
+      "hwidActiveOnline": "Active in Xray",
+      "hwidLiveNetsWarning": "Live Xray networks ({count}): {nets} are not matched to any listed device."
     },
     "groups": {
       "name": "Name",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. Install <b>Hiddify</b> (AppImage) or <b>Nekoray</b>.\n2. Open the Subscription links page in this bot and copy your subscription URL.\n3. In the app, add a subscription and paste the URL.\n4. Update the subscription, pick a server and connect.",
       "hwidSummary": "🔐 HWID limit: {{ .Limit }} · Registered devices: {{ .Count }}\n\n",
       "hwidEstimated": "estimated",
-      "subLeakDetected": "Suspected subscription sharing: {{ .Count }} distinct addresses (limit {{ .Limit }}) within {{ .Hours }} hours"
+      "subLeakDetected": "Suspected subscription sharing: {{ .Count }} distinct addresses (limit {{ .Limit }}) within {{ .Hours }} hours",
+      "hwidConfidenceLow": "low",
+      "hwidConfidenceMedium": "medium",
+      "hwidConfidenceHigh": "high",
+      "hwidLiveNetsHint": "Live Xray networks: {{ .Count }} (unmatched: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Close Keyboard",

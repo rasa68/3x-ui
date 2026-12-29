@@ -1238,7 +1238,18 @@
       "fieldGroup": "Grup",
       "changes": "Değişiklikler",
       "hwidEstimated": "Tahmini (HWID yok)",
-      "blockEstimatedHwidConfirm": "Bu cihaz HWID göndermedi. Engellemek, bu abonelikte aynı uygulama, model ve sistemden gelen HWID içermeyen tüm abonelik isteklerini reddeder."
+      "blockEstimatedHwidConfirm": "Bu cihaz HWID göndermedi. Engellemek, bu abonelikte aynı uygulama, model ve sistemden gelen HWID içermeyen tüm abonelik isteklerini reddeder.",
+      "hwidConfidenceLow": "Düşük güven",
+      "hwidConfidenceMedium": "Orta güven",
+      "hwidConfidenceHigh": "Yüksek güven",
+      "hwidNetwork": "Ağ",
+      "hwidFormat": "Biçim",
+      "hwidLanguage": "Dil",
+      "hwidSeenCount": "Görülme",
+      "hwidNetChanges": "Ağ değişimi",
+      "hwidTlsFingerprint": "TLS parmak izi",
+      "hwidActiveOnline": "Xray'de aktif",
+      "hwidLiveNetsWarning": "Aktif Xray ağları ({count}): {nets} listedeki hiçbir cihazla eşleşmiyor."
     },
     "groups": {
       "name": "İsim",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. <b>Hiddify</b> (AppImage) veya <b>Nekoray</b> kurun.\n2. Bu botta Abonelik bağlantıları sayfasını açıp abonelik adresinizi kopyalayın.\n3. Uygulamada bir abonelik ekleyip adresi yapıştırın.\n4. Aboneliği güncelleyin, bir sunucu seçip bağlanın.",
       "hwidSummary": "🔐 HWID sınırı: {{ .Limit }} · Kayıtlı cihazlar: {{ .Count }}\n\n",
       "hwidEstimated": "tahmini",
-      "subLeakDetected": "Şüpheli abonelik paylaşımı: {{ .Hours }} saatte {{ .Count }} farklı adres (sınır {{ .Limit }})"
+      "subLeakDetected": "Şüpheli abonelik paylaşımı: {{ .Hours }} saatte {{ .Count }} farklı adres (sınır {{ .Limit }})",
+      "hwidConfidenceLow": "düşük",
+      "hwidConfidenceMedium": "orta",
+      "hwidConfidenceHigh": "yüksek",
+      "hwidLiveNetsHint": "Aktif Xray ağları: {{ .Count }} (eşleşmeyen: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Klavyeyi Kapat",

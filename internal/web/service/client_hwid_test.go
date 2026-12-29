@@ -611,3 +611,117 @@ func TestBlockedEstimatedRowSurvivesPruneAndRealRegistration(t *testing.T) {
 		t.Fatalf("a blocked estimated row must survive a real registration, got %d", n)
 	}
 }
+
+func TestEstimatedHwidAppNameAndUaSignature(t *testing.T) {
+	if got := estimatedAppName("v2rayNG v1.9.0"); got != "v2rayNG" {
+		t.Fatalf("estimatedAppName(v-prefix) = %q, want v2rayNG", got)
+	}
+	s1 := normalizeUaSignature("MyApp/2.0 (Android 14; SM-S928B Build/UP1A.1)")
+	s2 := normalizeUaSignature("MyApp/2.1 (Android 14; SM-S928B Build/UP1A.2)")
+	s3 := normalizeUaSignature("MyApp/2.1 (Android 14; SM-S901B Build/UP1A.2)")
+	if s1 != s2 {
+		t.Fatalf("version/build bump must normalize identically: %q vs %q", s1, s2)
+	}
+	if s1 == s3 {
+		t.Fatalf("different hardware models must stay distinct: %q vs %q", s1, s3)
+	}
+}
+
+func TestEstimatedHwidScoringSeparatesSameSubnetAndConflictingQuietDevices(t *testing.T) {
+	initClientHwidTestDB(t)
+	svc := &ClientService{}
+	rec := seedHwidClient(t, 0)
+
+	// Two devices behind the same /24 CGNAT differing by language/OS major/TLS FP.
+	r1 := HwidRequest{ClientApp: "Happ 2.1.0", DeviceOS: "Android", OsVersion: "14.1", ClientIP: "10.0.0.10", AcceptLang: "fa-ir", SubFormat: "raw", TlsFingerprint: "t13d1010h2_aaaa_bbbb"}
+	r2 := HwidRequest{ClientApp: "Happ 2.1.0", DeviceOS: "Android", OsVersion: "15.0", ClientIP: "10.0.0.20", AcceptLang: "fa-ir", SubFormat: "raw", TlsFingerprint: "t13d1010h2_aaaa_bbbb"}
+	r3 := HwidRequest{ClientApp: "Happ 2.1.0", DeviceOS: "Android", OsVersion: "14.1", ClientIP: "10.0.0.30", AcceptLang: "en-us", SubFormat: "raw", TlsFingerprint: "t13d1010h2_aaaa_bbbb"}
+	for _, req := range []HwidRequest{r1, r2, r3} {
+		if _, err := svc.EnforceHwidForSubID(rec.SubID, req); err != nil {
+			t.Fatalf("gate: %v", err)
+		}
+	}
+	if n := estimatedRowCount(t, rec.SubID); n != 3 {
+		t.Fatalf("same /24 devices with distinct OS major/lang must stay 3 rows, got %d", n)
+	}
+
+	// Age all rows past migrate window; compatible minor OS/app bump on a new network migrates r1 and tracks seenCount/netChanges.
+	old := nowMillisForTest() - estimatedMigrateAfter - 1000
+	if err := database.GetDB().Model(&model.ClientHwid{}).Where("sub_id = ?", rec.SubID).Update("last_seen", old).Error; err != nil {
+		t.Fatalf("age rows: %v", err)
+	}
+	r1Moved := r1
+	r1Moved.ClientApp = "Happ 2.2.0"
+	r1Moved.OsVersion = "14.2"
+	r1Moved.ClientIP = "198.51.100.5"
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, r1Moved); err != nil {
+		t.Fatalf("migrate r1: %v", err)
+	}
+	if n := estimatedRowCount(t, rec.SubID); n != 3 {
+		t.Fatalf("compatible moved device must migrate without adding a row, got %d", n)
+	}
+	list, err := svc.ListClientHwids(rec.Email)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	found := false
+	for _, item := range list {
+		if item.LastNetPrefix == "198.51.100.0/24" {
+			found = true
+			if item.SeenCount != 2 || item.NetChanges != 1 || item.Confidence != "high" {
+				t.Fatalf("migrated row stats mismatch: %+v", item)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("migrated row not found in %+v", list)
+	}
+
+	// Conflicting TLS fingerprint after migrate window must NOT overwrite any row.
+	rConflict := r1Moved
+	rConflict.TlsFingerprint = "t12d0808h1_cccc_dddd"
+	rConflict.ClientIP = "203.0.113.7"
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, rConflict); err != nil {
+		t.Fatalf("conflict gate: %v", err)
+	}
+	if n := estimatedRowCount(t, rec.SubID); n != 4 {
+		t.Fatalf("conflicting TLS fingerprint must create a separate row, got %d", n)
+	}
+}
+
+func TestEstimatedBlockDistinguishesOsMajorAndPreservesLegacyBan(t *testing.T) {
+	initClientHwidTestDB(t)
+	svc := &ClientService{}
+	rec := seedHwidClient(t, 0)
+
+	r14 := HwidRequest{ClientApp: "v2rayNG 1.9.0", DeviceModel: "Pixel 8", DeviceOS: "Android", OsVersion: "14.1"}
+	r15 := HwidRequest{ClientApp: "v2rayNG 1.9.0", DeviceModel: "Pixel 8", DeviceOS: "Android", OsVersion: "15.0"}
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, r14); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetClientHwidBlocked(rec.Email, estimatedRowID(t, rec.SubID), true); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := svc.EnforceHwidForSubID(rec.SubID, r14); err != nil || !res.Blocked {
+		t.Fatalf("Android 14 must be blocked: %+v %v", res, err)
+	}
+	if res, err := svc.EnforceHwidForSubID(rec.SubID, r15); err != nil || !res.Allowed {
+		t.Fatalf("Android 15 must NOT be blocked by Android 14 ban: %+v %v", res, err)
+	}
+
+	// Legacy row saved without OsVersion under baseKind hash still blocks matching requests carrying OsVersion.
+	legacyReq := HwidRequest{ClientApp: "Happ 2.0", DeviceModel: "iPhone", DeviceOS: "iOS"}
+	legacyHash := estimatedHwidHash(legacyReq)
+	if err := database.GetDB().Create(&model.ClientHwid{
+		SubID: rec.SubID, HwidHash: legacyHash, Blocked: true, Estimated: true,
+		FirstSeen: nowMillisForTest(), LastSeen: nowMillisForTest(),
+		ClientApp: "Happ 2.0", DeviceModel: "iPhone", DeviceOS: "iOS", OsVersion: "",
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	withVer := legacyReq
+	withVer.OsVersion = "18.1"
+	if res, err := svc.EnforceHwidForSubID(rec.SubID, withVer); err != nil || !res.Blocked {
+		t.Fatalf("legacy ban without osVersion must still block: %+v %v", res, err)
+	}
+}

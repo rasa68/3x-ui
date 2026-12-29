@@ -1238,7 +1238,18 @@
       "fieldGroup": "グループ",
       "changes": "変更",
       "hwidEstimated": "推定(HWIDなし)",
-      "blockEstimatedHwidConfirm": "このデバイスは HWID を送信していません。ブロックすると、このサブスクリプションで同じアプリ・モデル・OS からの HWID なしのリクエストをすべて拒否します。"
+      "blockEstimatedHwidConfirm": "このデバイスは HWID を送信していません。ブロックすると、このサブスクリプションで同じアプリ・モデル・OS からの HWID なしのリクエストをすべて拒否します。",
+      "hwidConfidenceLow": "信頼度: 低",
+      "hwidConfidenceMedium": "信頼度: 中",
+      "hwidConfidenceHigh": "信頼度: 高",
+      "hwidNetwork": "ネットワーク",
+      "hwidFormat": "形式",
+      "hwidLanguage": "言語",
+      "hwidSeenCount": "検出回数",
+      "hwidNetChanges": "ネットワーク変更",
+      "hwidTlsFingerprint": "TLSフィンガープリント",
+      "hwidActiveOnline": "Xrayでアクティブ",
+      "hwidLiveNetsWarning": "アクティブなXrayネットワーク ({count}): {nets} は登録済みデバイスと一致しません。"
     },
     "groups": {
       "name": "名前",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. <b>Hiddify</b> (AppImage) または <b>Nekoray</b> をインストールします。\n2. このボットの購読リンクのページを開き、購読 URL をコピーします。\n3. アプリで購読を追加し、URL を貼り付けます。\n4. 購読を更新し、サーバーを選んで接続します。",
       "hwidSummary": "🔐 HWID 上限: {{ .Limit }} · 登録デバイス: {{ .Count }}\n\n",
       "hwidEstimated": "推定",
-      "subLeakDetected": "サブスクリプション共有の疑い：{{ .Hours }} 時間以内に {{ .Count }} 個の異なるアドレス（上限 {{ .Limit }}）"
+      "subLeakDetected": "サブスクリプション共有の疑い：{{ .Hours }} 時間以内に {{ .Count }} 個の異なるアドレス（上限 {{ .Limit }}）",
+      "hwidConfidenceLow": "低",
+      "hwidConfidenceMedium": "中",
+      "hwidConfidenceHigh": "高",
+      "hwidLiveNetsHint": "アクティブなXrayネットワーク: {{ .Count }} (未一致: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ キーボードを閉じる",

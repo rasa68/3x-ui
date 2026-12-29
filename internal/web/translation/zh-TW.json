@@ -1238,7 +1238,18 @@
       "fieldGroup": "分組",
       "changes": "變更",
       "hwidEstimated": "估算(未傳送 HWID)",
-      "blockEstimatedHwidConfirm": "此裝置未傳送 HWID。封鎖後,將拒絕此訂閱中來自相同應用程式、型號和系統且不帶 HWID 的所有訂閱請求。"
+      "blockEstimatedHwidConfirm": "此裝置未傳送 HWID。封鎖後,將拒絕此訂閱中來自相同應用程式、型號和系統且不帶 HWID 的所有訂閱請求。",
+      "hwidConfidenceLow": "低可信度",
+      "hwidConfidenceMedium": "中可信度",
+      "hwidConfidenceHigh": "高可信度",
+      "hwidNetwork": "網路",
+      "hwidFormat": "格式",
+      "hwidLanguage": "語言",
+      "hwidSeenCount": "出現次數",
+      "hwidNetChanges": "網路切換",
+      "hwidTlsFingerprint": "TLS 指紋",
+      "hwidActiveOnline": "Xray 活躍中",
+      "hwidLiveNetsWarning": "目前 Xray 活躍網路（{count}）：{nets} 未符合清單中的任何裝置。"
     },
     "groups": {
       "name": "名稱",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. 安裝 <b>Hiddify</b>（AppImage）或 <b>Nekoray</b>。\n2. 在本機器人中開啟訂閱連結頁面，複製您的訂閱網址。\n3. 在應用程式中新增訂閱並貼上網址。\n4. 更新訂閱，選擇伺服器並連線。",
       "hwidSummary": "🔐 HWID 限制:{{ .Limit }} · 已註冊裝置:{{ .Count }}\n\n",
       "hwidEstimated": "估算",
-      "subLeakDetected": "疑似共用訂閱：{{ .Hours }} 小時內有 {{ .Count }} 個不同位址（上限 {{ .Limit }}）"
+      "subLeakDetected": "疑似共用訂閱：{{ .Hours }} 小時內有 {{ .Count }} 個不同位址（上限 {{ .Limit }}）",
+      "hwidConfidenceLow": "低",
+      "hwidConfidenceMedium": "中",
+      "hwidConfidenceHigh": "高",
+      "hwidLiveNetsHint": "活躍 Xray 網路：{{ .Count }}（未符合：{{ .Nets }}）\n"
     },
     "buttons": {
       "closeKeyboard": "❌ 關閉鍵盤",

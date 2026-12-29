@@ -192,6 +192,7 @@ type process struct {
 	// (email, ip, tag) -> decaying access-log score; view is the visible email -> tags snapshot.
 	clientInboundStates     map[clientInboundKey]*clientInboundState
 	localClientInboundsView map[string][]string
+	localOnlineIPsView      map[string][]string
 	// nodeActiveInboundTrees mirrors nodeOnlineTrees for active inbound tags:
 	// each direct node reports a GUID-keyed subtree of inbound tags that carried
 	// traffic within its own grace window. The inbounds page combines this with

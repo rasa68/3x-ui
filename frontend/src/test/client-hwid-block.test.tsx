@@ -92,3 +92,41 @@ it('sends block and unblock as JSON through the real HTTP client', async () => {
   });
   expect(result.current.clientHwids[0].blocked).toBe(false);
 });
+
+it('displays confidence, signals, TLS fingerprint and unmatched live Xray network warning', () => {
+  const enriched: ClientHwidInfo = {
+    ...device,
+    estimated: true,
+    confidence: 'high',
+    lastNetPrefix: '203.0.113.0/24',
+    subFormat: 'raw',
+    acceptLang: 'fa-ir',
+    seenCount: 3,
+    netChanges: 1,
+    activeOnNetwork: true,
+    liveNetCount: 2,
+    unmatchedLiveNets: ['198.51.100.0/24'],
+    tlsFingerprint: 't13d1516h2_8daaf6152771_e5627efa2ab1',
+  };
+  render(
+    <ClientHwidListModal
+      open
+      hwids={[enriched]}
+      loading={false}
+      clearing={false}
+      deletingId={null}
+      blockingId={null}
+      formatDate={() => 'today'}
+      onRefresh={vi.fn()}
+      onClearAll={vi.fn()}
+      onDelete={vi.fn()}
+      onSetBlocked={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.getByText('High confidence')).toBeTruthy();
+  expect(screen.getByText('Active in Xray')).toBeTruthy();
+  expect(screen.getByText(/203\.0\.113\.0\/24/)).toBeTruthy();
+  expect(screen.getByText(/t13d1516h2_8daaf6152771_e5627efa2ab1/)).toBeTruthy();
+  expect(screen.getByText(/198\.51\.100\.0\/24/)).toBeTruthy();
+});

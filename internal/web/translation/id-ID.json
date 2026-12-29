@@ -1238,7 +1238,18 @@
       "fieldGroup": "Grup",
       "changes": "Perubahan",
       "hwidEstimated": "Perkiraan (tanpa HWID)",
-      "blockEstimatedHwidConfirm": "Perangkat ini tidak mengirim HWID. Memblokirnya menolak setiap permintaan langganan tanpa HWID dari aplikasi, model, dan sistem yang sama pada langganan ini."
+      "blockEstimatedHwidConfirm": "Perangkat ini tidak mengirim HWID. Memblokirnya menolak setiap permintaan langganan tanpa HWID dari aplikasi, model, dan sistem yang sama pada langganan ini.",
+      "hwidConfidenceLow": "Keyakinan rendah",
+      "hwidConfidenceMedium": "Keyakinan sedang",
+      "hwidConfidenceHigh": "Keyakinan tinggi",
+      "hwidNetwork": "Jaringan",
+      "hwidFormat": "Format",
+      "hwidLanguage": "Bahasa",
+      "hwidSeenCount": "Terlihat",
+      "hwidNetChanges": "Perubahan jaringan",
+      "hwidTlsFingerprint": "Sidik jari TLS",
+      "hwidActiveOnline": "Aktif di Xray",
+      "hwidLiveNetsWarning": "Jaringan Xray aktif ({count}): {nets} tidak cocok dengan perangkat yang terdaftar."
     },
     "groups": {
       "name": "Nama",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. Pasang <b>Hiddify</b> (AppImage) atau <b>Nekoray</b>.\n2. Buka halaman tautan langganan di bot ini dan salin URL langganan Anda.\n3. Di aplikasi, tambahkan langganan dan tempel URL-nya.\n4. Perbarui langganan, pilih server, lalu sambungkan.",
       "hwidSummary": "🔐 Batas HWID: {{ .Limit }} · Perangkat terdaftar: {{ .Count }}\n\n",
       "hwidEstimated": "perkiraan",
-      "subLeakDetected": "Dugaan berbagi langganan: {{ .Count }} alamat berbeda (batas {{ .Limit }}) dalam {{ .Hours }} jam"
+      "subLeakDetected": "Dugaan berbagi langganan: {{ .Count }} alamat berbeda (batas {{ .Limit }}) dalam {{ .Hours }} jam",
+      "hwidConfidenceLow": "rendah",
+      "hwidConfidenceMedium": "sedang",
+      "hwidConfidenceHigh": "tinggi",
+      "hwidLiveNetsHint": "Jaringan Xray aktif: {{ .Count }} (tidak cocok: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Tutup Papan Ketik",

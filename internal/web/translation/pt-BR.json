@@ -1238,7 +1238,18 @@
       "fieldGroup": "Grupo",
       "changes": "Alterações",
       "hwidEstimated": "Estimado (sem HWID)",
-      "blockEstimatedHwidConfirm": "Este dispositivo não enviou HWID. Bloqueá-lo rejeita toda solicitação de assinatura sem HWID do mesmo aplicativo, modelo e sistema nesta assinatura."
+      "blockEstimatedHwidConfirm": "Este dispositivo não enviou HWID. Bloqueá-lo rejeita toda solicitação de assinatura sem HWID do mesmo aplicativo, modelo e sistema nesta assinatura.",
+      "hwidConfidenceLow": "Confiança baixa",
+      "hwidConfidenceMedium": "Confiança média",
+      "hwidConfidenceHigh": "Confiança alta",
+      "hwidNetwork": "Rede",
+      "hwidFormat": "Formato",
+      "hwidLanguage": "Idioma",
+      "hwidSeenCount": "Visto",
+      "hwidNetChanges": "Mudanças de rede",
+      "hwidTlsFingerprint": "Impressão digital TLS",
+      "hwidActiveOnline": "Ativo no Xray",
+      "hwidLiveNetsWarning": "Redes ativas no Xray ({count}): {nets} não correspondem a nenhum dispositivo listado."
     },
     "groups": {
       "name": "Nome",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. Instale <b>Hiddify</b> (AppImage) ou <b>Nekoray</b>.\n2. Abra a página de links de assinatura neste bot e copie sua URL.\n3. No app, adicione uma assinatura e cole a URL.\n4. Atualize a assinatura, escolha um servidor e conecte.",
       "hwidSummary": "🔐 Limite HWID: {{ .Limit }} · Dispositivos registrados: {{ .Count }}\n\n",
       "hwidEstimated": "estimado",
-      "subLeakDetected": "Possível compartilhamento: {{ .Count }} endereços distintos (limite {{ .Limit }}) em {{ .Hours }} horas"
+      "subLeakDetected": "Possível compartilhamento: {{ .Count }} endereços distintos (limite {{ .Limit }}) em {{ .Hours }} horas",
+      "hwidConfidenceLow": "baixa",
+      "hwidConfidenceMedium": "média",
+      "hwidConfidenceHigh": "alta",
+      "hwidLiveNetsHint": "Redes ativas no Xray: {{ .Count }} (sem correspondência: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Fechar teclado",

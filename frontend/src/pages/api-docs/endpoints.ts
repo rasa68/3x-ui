@@ -2641,7 +2641,7 @@ export const sections: readonly Section[] = [
           'List registered HWID devices for a client with a short fingerprint and a blocked flag. Bans are scoped to the subscription ID shared by the client. Full hashes are not exposed.',
         params: [{ name: 'email', in: 'path', type: 'string', desc: 'Client email.' }],
         response:
-          '{\n  "success": true,\n  "obj": [\n    {\n      "id": 1,\n      "blocked": false,\n      "firstSeen": 1735000000000,\n      "lastSeen": 1735100000000,\n      "userAgent": "Happ/1.0",\n      "deviceOs": "android",\n      "osVersion": "15",\n      "deviceModel": "Google Pixel 9",\n      "clientApp": "Happ 1.0",\n      "estimated": false,\n      "fingerprint": "6ad17c93e821"\n    }\n  ]\n}',
+          '{\n  "success": true,\n  "obj": [\n    {\n      "id": 1,\n      "blocked": false,\n      "firstSeen": 1735000000000,\n      "lastSeen": 1735100000000,\n      "userAgent": "Happ/1.0",\n      "deviceOs": "android",\n      "osVersion": "15",\n      "deviceModel": "Google Pixel 9",\n      "clientApp": "Happ 1.0",\n      "lastNetPrefix": "203.0.113.0/24",\n      "acceptLang": "en-us",\n      "subFormat": "raw",\n      "tlsFingerprint": "t13d1516h2_8daaf6152771_e5627efa2ab1",\n      "confidence": "high",\n      "seenCount": 4,\n      "netChanges": 1,\n      "activeOnNetwork": true,\n      "liveNetCount": 1,\n      "estimated": false,\n      "fingerprint": "6ad17c93e821"\n    }\n  ]\n}',
       },
       {
         method: 'DELETE',

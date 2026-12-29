@@ -134,6 +134,77 @@ func (p *Process) RefreshLocalClientInbounds(obs []ClientInboundObservation, onl
 		view[email] = list
 	}
 	p.localClientInboundsView = view
+	p.setLocalOnlineIPsLocked(onlineIPs, online)
+}
+
+// setLocalOnlineIPsLocked snapshots live per-email IPs from the core and active
+// access-log entries so device views can cross-check concurrent networks.
+func (p *Process) setLocalOnlineIPsLocked(onlineIPs map[string]map[string]struct{}, online map[string]struct{}) {
+	sets := make(map[string]map[string]struct{}, len(onlineIPs))
+	addIP := func(email, raw string) {
+		ip := NormalizeIP(raw)
+		if email == "" || ip == "" {
+			return
+		}
+		if sets[email] == nil {
+			sets[email] = make(map[string]struct{})
+		}
+		sets[email][ip] = struct{}{}
+	}
+	for email, ips := range onlineIPs {
+		for ip := range ips {
+			addIP(email, ip)
+		}
+	}
+	for k, st := range p.clientInboundStates {
+		if !st.confirmed || k.ip == "" {
+			continue
+		}
+		if online != nil {
+			if _, ok := online[k.email]; !ok {
+				continue
+			}
+		}
+		if ips := onlineIPs[k.email]; len(ips) > 0 {
+			if _, live := ips[k.ip]; !live {
+				continue
+			}
+		}
+		addIP(k.email, k.ip)
+	}
+	view := make(map[string][]string, len(sets))
+	for email, ips := range sets {
+		list := make([]string, 0, len(ips))
+		for ip := range ips {
+			list = append(list, ip)
+		}
+		sort.Strings(list)
+		view[email] = list
+	}
+	p.localOnlineIPsView = view
+}
+
+// SetLocalOnlineIPs stores the latest core online IPs snapshot even when the
+// access log is disabled.
+func (p *Process) SetLocalOnlineIPs(onlineIPs map[string]map[string]struct{}) {
+	p.onlineMu.Lock()
+	defer p.onlineMu.Unlock()
+	online := make(map[string]struct{}, len(p.onlineClients))
+	for _, email := range p.onlineClients {
+		online[email] = struct{}{}
+	}
+	p.setLocalOnlineIPsLocked(onlineIPs, online)
+}
+
+// GetLocalOnlineIPs returns a copy of email -> live normalized IPs.
+func (p *Process) GetLocalOnlineIPs() map[string][]string {
+	p.onlineMu.RLock()
+	defer p.onlineMu.RUnlock()
+	out := make(map[string][]string, len(p.localOnlineIPsView))
+	for email, ips := range p.localOnlineIPsView {
+		out[email] = append([]string(nil), ips...)
+	}
+	return out
 }
 
 // ClearLocalClientInbounds drops all attribution, e.g. when the access log is turned off.

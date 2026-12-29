@@ -159,6 +159,14 @@ type subControllerConfig struct {
 
 type SUBControllerOption func(*subControllerConfig)
 
+func WithSUBTrustedProxyCIDRs(value string) SUBControllerOption {
+	return func(config *subControllerConfig) {
+		if strings.TrimSpace(value) != "" {
+			config.trustedProxyCIDRs = value
+		}
+	}
+}
+
 // WithSUBRateLimit installs the per-client subscription rate limit guard.
 // A nil limiter keeps the historical unlimited behavior.
 func WithSUBRateLimit(limiter *subRateLimiter, trustedProxyCIDRs string) SUBControllerOption {
@@ -895,8 +903,34 @@ func (a *SUBController) subPageContext(page PageData) map[string]any {
 	}
 }
 
+func hwidSubFormatLabel(c *gin.Context, format hwidResponseFormat) string {
+	switch format {
+	case hwidJSON, hwidJSONArray:
+		return "json"
+	case hwidClash:
+		if c.Request != nil {
+			path := c.Request.URL.Path
+			if strings.Contains(path, subClashLegacyPath) {
+				return "clash-legacy"
+			}
+			if strings.Contains(path, subMihomoPath) {
+				return "mihomo"
+			}
+		}
+		return "clash"
+	default:
+		reqFmt := c.Query("format")
+		ua := strings.ToLower(c.GetHeader("User-Agent"))
+		if strings.EqualFold(reqFmt, "loon") || (reqFmt == "" && strings.HasPrefix(ua, "loon/")) {
+			return "loon"
+		}
+		return "raw"
+	}
+}
+
 func (a *SUBController) enforceHwid(c *gin.Context, format hwidResponseFormat) bool {
-	result, err := a.clientService.EnforceHwidForSubID(c.Param("subid"), hwidRequestFromContext(c))
+	req := hwidRequestFromContextWithOptions(c, hwidSubFormatLabel(c, format), a.trustedProxyCIDRs)
+	result, err := a.clientService.EnforceHwidForSubID(c.Param("subid"), req)
 	if err != nil {
 		writeSubError(c, err)
 		return false

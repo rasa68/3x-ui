@@ -70,15 +70,43 @@ func (t *Tgbot) screenClientHwids(chatID int64, email string) {
 		if d.ClientApp != "" {
 			parts = append(parts, html.EscapeString(d.ClientApp))
 		}
+		if d.SubFormat != "" {
+			parts = append(parts, html.EscapeString(d.SubFormat))
+		}
+		if d.LastNetPrefix != "" {
+			parts = append(parts, html.EscapeString(d.LastNetPrefix))
+		}
+		if d.SeenCount > 1 {
+			parts = append(parts, "×"+strconv.Itoa(d.SeenCount))
+		}
 		if seen := seenAt(d.LastSeen); seen != "" {
 			parts = append(parts, html.EscapeString(seen))
 		}
 		line := n + ". " + strings.Join(parts, " · ")
+		if d.ActiveOnNetwork {
+			line += " ●"
+		}
 		if d.Estimated {
-			line += " (" + html.EscapeString(t.I18nBot("tgbot.messages.hwidEstimated")) + ")"
+			estLabel := t.I18nBot("tgbot.messages.hwidEstimated")
+			switch d.Confidence {
+			case "high":
+				estLabel += " · " + t.I18nBot("tgbot.messages.hwidConfidenceHigh")
+			case "medium":
+				estLabel += " · " + t.I18nBot("tgbot.messages.hwidConfidenceMedium")
+			case "low":
+				estLabel += " · " + t.I18nBot("tgbot.messages.hwidConfidenceLow")
+			}
+			line += " (" + html.EscapeString(estLabel) + ")"
 		}
 		body += line + "\n"
 		deleteButtons = append(deleteButtons, t.btn2(hwidDeletePrefix+n, t.encodeQuery("hwid_del "+email+" "+strconv.Itoa(d.Id))))
+	}
+	if len(devices) > 0 && len(devices[0].UnmatchedLiveNets) > 0 {
+		body += t.I18nBot(
+			"tgbot.messages.hwidLiveNetsHint",
+			"Count=="+strconv.Itoa(devices[0].LiveNetCount),
+			"Nets=="+html.EscapeString(strings.Join(devices[0].UnmatchedLiveNets, ", ")),
+		)
 	}
 	var rows [][]telego.InlineKeyboardButton
 	for len(deleteButtons) > 0 {

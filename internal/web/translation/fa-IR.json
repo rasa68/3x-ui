@@ -1238,7 +1238,18 @@
       "fieldGroup": "گروه",
       "changes": "تغییرات",
       "hwidEstimated": "تخمینی (بدون HWID)",
-      "blockEstimatedHwidConfirm": "این دستگاه HWID نفرستاده است. مسدود کردن، همه‌ی درخواست‌های بدون HWID را که از همین برنامه، مدل و سیستم‌عامل بیایند در این اشتراک رد می‌کند."
+      "blockEstimatedHwidConfirm": "این دستگاه HWID نفرستاده است. مسدود کردن، همه‌ی درخواست‌های بدون HWID را که از همین برنامه، مدل و سیستم‌عامل بیایند در این اشتراک رد می‌کند.",
+      "hwidConfidenceLow": "اطمینان کم",
+      "hwidConfidenceMedium": "اطمینان متوسط",
+      "hwidConfidenceHigh": "اطمینان زیاد",
+      "hwidNetwork": "شبکه",
+      "hwidFormat": "فرمت",
+      "hwidLanguage": "زبان",
+      "hwidSeenCount": "تعداد مشاهده",
+      "hwidNetChanges": "تغییر شبکه",
+      "hwidTlsFingerprint": "اثر انگشت TLS",
+      "hwidActiveOnline": "فعال در Xray",
+      "hwidLiveNetsWarning": "شبکه‌های فعال در Xray ({count}): {nets} با هیچ‌کدام از دستگاه‌های ثبت‌شده تطابق ندارد."
     },
     "groups": {
       "name": "نام",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>لینوکس</b>\n۱. برنامه <b>Hiddify</b> (AppImage) یا <b>Nekoray</b> را نصب کنید.\n۲. در همین ربات صفحه لینک‌های اشتراک را باز کنید و آدرس اشتراک خود را کپی کنید.\n۳. در برنامه یک اشتراک اضافه کنید و آدرس را جای‌گذاری کنید.\n۴. اشتراک را به‌روزرسانی کنید، یک سرور انتخاب کنید و متصل شوید.",
       "hwidSummary": "🔐 محدودیت HWID: {{ .Limit }} · دستگاه‌های ثبت‌شده: {{ .Count }}\n\n",
       "hwidEstimated": "تخمینی",
-      "subLeakDetected": "احتمال اشتراک‌گذاری: {{ .Count }} آدرس متمایز (حد {{ .Limit }}) طی {{ .Hours }} ساعت"
+      "subLeakDetected": "احتمال اشتراک‌گذاری: {{ .Count }} آدرس متمایز (حد {{ .Limit }}) طی {{ .Hours }} ساعت",
+      "hwidConfidenceLow": "کم",
+      "hwidConfidenceMedium": "متوسط",
+      "hwidConfidenceHigh": "زیاد",
+      "hwidLiveNetsHint": "شبکه‌های فعال Xray: {{ .Count }} (بدون تطابق: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ بستن کیبورد",

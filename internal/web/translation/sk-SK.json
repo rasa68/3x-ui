@@ -1238,7 +1238,18 @@
       "fieldGroup": "Skupina",
       "changes": "Zmeny",
       "hwidEstimated": "Odhadované (bez HWID)",
-      "blockEstimatedHwidConfirm": "Toto zariadenie neposlalo HWID. Blokovanie odmietne každú požiadavku na odber bez HWID od rovnakej aplikácie, modelu a systému v tomto odbere."
+      "blockEstimatedHwidConfirm": "Toto zariadenie neposlalo HWID. Blokovanie odmietne každú požiadavku na odber bez HWID od rovnakej aplikácie, modelu a systému v tomto odbere.",
+      "hwidConfidenceLow": "Nízka spoľahlivosť",
+      "hwidConfidenceMedium": "Stredná spoľahlivosť",
+      "hwidConfidenceHigh": "Vysoká spoľahlivosť",
+      "hwidNetwork": "Sieť",
+      "hwidFormat": "Formát",
+      "hwidLanguage": "Jazyk",
+      "hwidSeenCount": "Zistené",
+      "hwidNetChanges": "Zmeny siete",
+      "hwidTlsFingerprint": "Odtlačok TLS",
+      "hwidActiveOnline": "Aktívne v Xray",
+      "hwidLiveNetsWarning": "Aktívne siete Xray ({count}): {nets} sa nezhodujú so žiadnym uvedeným zariadením."
     },
     "groups": {
       "name": "Názov",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. Nainštalujte si <b>Hiddify</b> (AppImage) alebo <b>Nekoray</b>.\n2. Otvorte v tomto bote stránku s odkazmi na predplatné a skopírujte URL svojho predplatného.\n3. V aplikácii pridajte predplatné a vložte URL.\n4. Aktualizujte predplatné, vyberte server a pripojte sa.",
       "hwidSummary": "🔐 Limit HWID: {{ .Limit }} · Registrované zariadenia: {{ .Count }}\n\n",
       "hwidEstimated": "odhadované",
-      "subLeakDetected": "Podozrenie na zdieľanie odberu: {{ .Count }} rôznych adries (limit {{ .Limit }}) za {{ .Hours }} hod."
+      "subLeakDetected": "Podozrenie na zdieľanie odberu: {{ .Count }} rôznych adries (limit {{ .Limit }}) za {{ .Hours }} hod.",
+      "hwidConfidenceLow": "nízka",
+      "hwidConfidenceMedium": "stredná",
+      "hwidConfidenceHigh": "vysoká",
+      "hwidLiveNetsHint": "Aktívne siete Xray: {{ .Count }} (bez zhody: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Zavrieť klávesnicu",

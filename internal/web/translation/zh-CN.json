@@ -1238,7 +1238,18 @@
       "fieldGroup": "分组",
       "changes": "变更",
       "hwidEstimated": "估算(未发送 HWID)",
-      "blockEstimatedHwidConfirm": "此设备未发送 HWID。屏蔽后,将拒绝此订阅中来自相同应用、型号和系统且不带 HWID 的所有订阅请求。"
+      "blockEstimatedHwidConfirm": "此设备未发送 HWID。屏蔽后,将拒绝此订阅中来自相同应用、型号和系统且不带 HWID 的所有订阅请求。",
+      "hwidConfidenceLow": "低可信度",
+      "hwidConfidenceMedium": "中可信度",
+      "hwidConfidenceHigh": "高可信度",
+      "hwidNetwork": "网络",
+      "hwidFormat": "格式",
+      "hwidLanguage": "语言",
+      "hwidSeenCount": "出现次数",
+      "hwidNetChanges": "网络切换",
+      "hwidTlsFingerprint": "TLS 指纹",
+      "hwidActiveOnline": "Xray 活跃中",
+      "hwidLiveNetsWarning": "当前 Xray 活跃网络（{count}）：{nets} 未匹配到列表中的任何设备。"
     },
     "groups": {
       "name": "名称",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. 安装 <b>Hiddify</b>（AppImage）或 <b>Nekoray</b>。\n2. 在本机器人中打开订阅链接页面，复制您的订阅地址。\n3. 在应用中添加订阅并粘贴地址。\n4. 更新订阅，选择服务器并连接。",
       "hwidSummary": "🔐 HWID 限制:{{ .Limit }} · 已注册设备:{{ .Count }}\n\n",
       "hwidEstimated": "估算",
-      "subLeakDetected": "疑似共享订阅：{{ .Hours }} 小时内有 {{ .Count }} 个不同地址（上限 {{ .Limit }}）"
+      "subLeakDetected": "疑似共享订阅：{{ .Hours }} 小时内有 {{ .Count }} 个不同地址（上限 {{ .Limit }}）",
+      "hwidConfidenceLow": "低",
+      "hwidConfidenceMedium": "中",
+      "hwidConfidenceHigh": "高",
+      "hwidLiveNetsHint": "活跃 Xray 网络：{{ .Count }}（未匹配：{{ .Nets }}）\n"
     },
     "buttons": {
       "closeKeyboard": "❌ 关闭键盘",

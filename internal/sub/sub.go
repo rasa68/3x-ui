@@ -152,13 +152,17 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		SubUpdates = "10"
 	}
 
+	subRateTrustedCIDRs := service.DefaultTrustedProxyCIDRs
+	if value, err := s.settingService.GetTrustedProxyCIDRs(); err == nil && strings.TrimSpace(value) != "" {
+		subRateTrustedCIDRs = value
+	}
+
 	// Off by default; an unreadable limit falls back to the default instead of failing the start.
 	subRateLimitEnable, err := s.settingService.GetSubRateLimitEnable()
 	if err != nil {
 		return nil, err
 	}
 	var subRateLimiterInst *subRateLimiter
-	subRateTrustedCIDRs := service.DefaultTrustedProxyCIDRs
 	if subRateLimitEnable {
 		subRateLimit, err := s.settingService.GetSubRateLimit()
 		if err != nil || subRateLimit < 1 {
@@ -166,9 +170,6 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		}
 		subRateLimit = min(subRateLimit, subRateLimitMaxPerMinute)
 		subRateLimiterInst = newSubRateLimiter(subRateLimit, subRateLimitWindow)
-		if value, err := s.settingService.GetTrustedProxyCIDRs(); err == nil && strings.TrimSpace(value) != "" {
-			subRateTrustedCIDRs = value
-		}
 	}
 
 	var subLeakDetectorInst *subLeakDetector
@@ -183,9 +184,6 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		}
 		windowHours = min(windowHours, subLeakMaxWindowHours)
 		subLeakDetectorInst = newSubLeakDetector(maxIPs, time.Duration(windowHours)*time.Hour)
-		if value, err := s.settingService.GetTrustedProxyCIDRs(); err == nil && strings.TrimSpace(value) != "" {
-			subRateTrustedCIDRs = value
-		}
 	}
 
 	SubJsonMux, err := s.settingService.GetSubJsonMux()
@@ -434,6 +432,7 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		WithSUBIncyConfig(incyCfg),
 		WithSUBIncyEnableRouting(SubIncyEnableRouting),
 		WithSUBIncyRoutingRules(SubIncyRoutingRules),
+		WithSUBTrustedProxyCIDRs(subRateTrustedCIDRs),
 		WithSUBRateLimit(subRateLimiterInst, subRateTrustedCIDRs),
 		WithSUBLeakDetector(subLeakDetectorInst, subRateTrustedCIDRs, func(e eventbus.Event) {
 			if bus := service.GetEventBus(); bus != nil {
@@ -497,6 +496,7 @@ func (s *Server) Start() (err error) {
 				Certificates: []tls.Certificate{cert},
 			}
 			listener = network.NewAutoHttpsListener(listener)
+			listener = network.NewTlsFingerprintListener(listener)
 			listener = tls.NewListener(listener, c)
 			logger.Info("Sub server running HTTPS on", listener.Addr())
 		} else {
@@ -509,7 +509,8 @@ func (s *Server) Start() (err error) {
 	s.listener = listener
 
 	s.httpServer = &http.Server{
-		Handler: engine,
+		Handler:     engine,
+		ConnContext: network.WithTlsFingerprintContext,
 		// The subscription server is the most exposed (public) listener; without
 		// these a few slow-header connections exhaust it (Slowloris). Mirrors the
 		// panel server timeouts in internal/web/web.go.

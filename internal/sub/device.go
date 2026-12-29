@@ -7,6 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/util/clientip"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/network"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
@@ -18,10 +20,13 @@ var (
 	modelHeaders  = []string{"X-Device-Model", "X-Model", "X-Device-Name", "Device-Model"}
 	modelQueries  = []string{"model", "device", "device_model", "deviceModel", "phone", "deviceName"}
 	osHeaders     = []string{"X-Device-OS", "X-OS", "X-Client-OS"}
-	osQueries     = []string{"os"}
+	osQueries     = []string{"os", "device_os", "deviceOs"}
 	osVerHeaders  = []string{"X-Ver-OS"}
+	osVerQueries  = []string{"os_version", "osVersion", "ver_os", "osVer"}
 	appHeaders    = []string{"X-Client", "X-Client-App"}
 	appQueries    = []string{"app"}
+	langHeaders   = []string{"Accept-Language", "X-Device-Locale", "X-Lang"}
+	tlsFPHeaders  = []string{"CF-JA4", "X-JA4", "X-SSL-JA4", "X-TLS-Fingerprint", "X-JA3", "X-SSL-JA3"}
 	maxDeviceMeta = 256
 )
 
@@ -61,10 +66,15 @@ func clip(s string) string {
 
 // hwidRequestFromContext builds the device identity of a subscription request.
 // Explicit headers and query parameters win; whatever they leave blank (model,
-// OS, OS version, app) is filled from the User-Agent.
+// OS, OS version, app) is filled from Client Hints and the User-Agent.
 func hwidRequestFromContext(c *gin.Context) service.HwidRequest {
+	return hwidRequestFromContextWithOptions(c, "", "")
+}
+
+func hwidRequestFromContextWithOptions(c *gin.Context, subFormat, trustedProxyCIDRs string) service.HwidRequest {
 	ua := c.GetHeader("User-Agent")
 	dev := resolveDeviceFromUserAgent(ua)
+	applyClientHints(c, &dev)
 	pick := func(explicit, resolved string) string {
 		if explicit != "" {
 			return clip(explicit)
@@ -72,14 +82,128 @@ func hwidRequestFromContext(c *gin.Context) service.HwidRequest {
 		return clip(resolved)
 	}
 	return service.HwidRequest{
-		Hwid:        firstNonEmpty(firstHeader(c, hwidHeaders), firstQuery(c, hwidQueries)),
-		UserAgent:   ua,
-		DeviceOS:    pick(firstNonEmpty(firstHeader(c, osHeaders), firstQuery(c, osQueries)), dev.OS),
-		OsVersion:   pick(firstHeader(c, osVerHeaders), dev.OsVersion),
-		DeviceModel: pick(firstNonEmpty(firstHeader(c, modelHeaders), firstQuery(c, modelQueries)), dev.Model),
-		ClientApp:   pick(firstNonEmpty(firstHeader(c, appHeaders), firstQuery(c, appQueries)), dev.App),
-		ClientIP:    c.ClientIP(),
+		Hwid:           firstNonEmpty(firstHeader(c, hwidHeaders), firstQuery(c, hwidQueries)),
+		UserAgent:      ua,
+		DeviceOS:       pick(firstNonEmpty(firstHeader(c, osHeaders), firstQuery(c, osQueries)), dev.OS),
+		OsVersion:      pick(firstNonEmpty(firstHeader(c, osVerHeaders), firstQuery(c, osVerQueries)), dev.OsVersion),
+		DeviceModel:    pick(firstNonEmpty(firstHeader(c, modelHeaders), firstQuery(c, modelQueries)), dev.Model),
+		ClientApp:      pick(firstNonEmpty(firstHeader(c, appHeaders), firstQuery(c, appQueries)), dev.App),
+		ClientIP:       resolveHwidClientIP(c, trustedProxyCIDRs),
+		AcceptLang:     parsePrimaryAcceptLang(firstHeader(c, langHeaders)),
+		SubFormat:      strings.ToLower(strings.TrimSpace(subFormat)),
+		TlsFingerprint: resolveHwidTlsFingerprint(c, trustedProxyCIDRs),
 	}
+}
+
+func stripCHQuotes(raw string) string {
+	s := strings.TrimSpace(raw)
+	s = strings.Trim(s, `"`)
+	if s == "" || strings.EqualFold(s, "unknown") {
+		return ""
+	}
+	return s
+}
+
+func applyClientHints(c *gin.Context, dev *resolvedDevice) {
+	if dev.OS == "" {
+		if p := stripCHQuotes(c.GetHeader("Sec-CH-UA-Platform")); p != "" {
+			dev.OS = p
+		}
+	}
+	if dev.Model == "" {
+		if m := stripCHQuotes(c.GetHeader("Sec-CH-UA-Model")); m != "" {
+			dev.Model = androidModelName(m)
+		}
+	}
+	if pv := stripCHQuotes(c.GetHeader("Sec-CH-UA-Platform-Version")); pv != "" {
+		if strings.EqualFold(dev.OS, "Windows") && (dev.OsVersion == "" || dev.OsVersion == "10/11") {
+			maj, _, _ := strings.Cut(pv, ".")
+			if n, err := strconv.Atoi(maj); err == nil {
+				if n >= 13 {
+					dev.OsVersion = "11"
+				} else if n >= 1 {
+					dev.OsVersion = "10"
+				}
+			}
+		} else if dev.OsVersion == "" {
+			dev.OsVersion = pv
+		}
+	}
+}
+
+func parsePrimaryAcceptLang(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	first, _, _ := strings.Cut(raw, ",")
+	tag, _, _ := strings.Cut(first, ";")
+	tag = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(tag), "_", "-"))
+	var b strings.Builder
+	for i := range len(tag) {
+		ch := tag[i]
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-' {
+			b.WriteByte(ch)
+			if b.Len() >= 16 {
+				break
+			}
+		}
+	}
+	res := strings.Trim(b.String(), "-")
+	if res == "" || res == "*" {
+		return ""
+	}
+	return res
+}
+
+func resolveHwidClientIP(c *gin.Context, trustedProxyCIDRs string) string {
+	if c.Request == nil || strings.TrimSpace(c.Request.RemoteAddr) == "" {
+		return ""
+	}
+	xReal := c.GetHeader("X-Real-IP")
+	xFwd := c.GetHeader("X-Forwarded-For")
+	if trustedProxyCIDRs != "" && xReal == "" && xFwd == "" {
+		if cfIP := strings.TrimSpace(c.GetHeader("CF-Connecting-IP")); cfIP != "" && remoteAddrInCIDRs(c.Request.RemoteAddr, trustedProxyCIDRs) {
+			if parsed, ok := clientip.Parse(cfIP); ok {
+				return parsed.String()
+			}
+		}
+	}
+	resolved := clientip.Resolve(c.Request.RemoteAddr, xReal, xFwd, trustedProxyCIDRs)
+	if resolved == "unknown" {
+		return ""
+	}
+	return resolved
+}
+
+func sanitizeTlsFingerprint(raw string) string {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	if raw == "" {
+		return ""
+	}
+	var b strings.Builder
+	for i := range len(raw) {
+		ch := raw[i]
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == ':' || ch == '.' {
+			b.WriteByte(ch)
+			if b.Len() >= 64 {
+				break
+			}
+		}
+	}
+	return b.String()
+}
+
+func resolveHwidTlsFingerprint(c *gin.Context, trustedProxyCIDRs string) string {
+	if c.Request == nil {
+		return ""
+	}
+	if fp := network.TlsFingerprintFromContext(c.Request.Context()); fp != "" {
+		return sanitizeTlsFingerprint(fp)
+	}
+	if trustedProxyCIDRs != "" && remoteAddrInCIDRs(c.Request.RemoteAddr, trustedProxyCIDRs) {
+		return sanitizeTlsFingerprint(firstHeader(c, tlsFPHeaders))
+	}
+	return ""
 }
 
 func firstNonEmpty(vals ...string) string {
@@ -101,6 +225,8 @@ var (
 	reWinNT      = regexp.MustCompile(`Windows NT ([\d.]+)`)
 	reSamsung    = regexp.MustCompile(`\bSM-[A-Z]\d{3,4}[A-Z0-9]*`)
 	rePixel      = regexp.MustCompile(`(?i)\bPixel[ _]?\d+[a-z]?(?:[ _](?:Pro(?:[ _]XL)?|XL|Fold))?`)
+	reXiaomiCode = regexp.MustCompile(`\b(?:2[1-9]\d{2}[A-Z0-9]{5,7}|M\d{4}[A-Z0-9]{2,4})\b`)
+	reHuaweiCode = regexp.MustCompile(`\b[A-Z]{3}-[A-Z]{1,2}\d{2}[A-Z]?\b`)
 	genericApp   = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_.\-]*)/(\d[\w.\-]*)`)
 )
 
@@ -110,23 +236,30 @@ var appPatterns = []struct {
 	name string
 }{
 	{regexp.MustCompile(`(?i)v2rayNG/([\w.\-]+)`), "v2rayNG"},
+	{regexp.MustCompile(`(?i)v2rayTun/([\w.\-]+)`), "v2rayTun"},
+	{regexp.MustCompile(`(?i)V2RayXS/([\w.\-]+)`), "V2RayXS"},
 	{regexp.MustCompile(`(?i)v2rayN/([\w.\-]+)`), "v2rayN"},
 	{regexp.MustCompile(`(?i)V2Box/([\w.\-]+)`), "V2Box"},
 	{regexp.MustCompile(`(?i)Streisand/([\w.\-]+)`), "Streisand"},
 	{regexp.MustCompile(`(?i)Throne/([\w.\-]+)`), "Throne"},
+	{regexp.MustCompile(`(?i)Incy/([\w.\-]+)`), "Incy"},
 	{regexp.MustCompile(`(?i)Happ(?:Proxy)?/([\w.\-]+)`), "Happ"},
 	{regexp.MustCompile(`(?i)Exclave/([\w.\-]+)`), "Exclave"},
 	{regexp.MustCompile(`(?i)Hiddify(?:Next)?/([\w.\-]+)`), "Hiddify"},
 	{regexp.MustCompile(`(?i)Shadowrocket/([\w.\-]+)`), "Shadowrocket"},
+	{regexp.MustCompile(`(?i)SFI/([\w.\-]+)`), "sing-box (SFI)"},
 	{regexp.MustCompile(`(?i)SFA/([\w.\-]+)`), "sing-box (SFA)"},
 	{regexp.MustCompile(`(?i)SFM/([\w.\-]+)`), "sing-box (SFM)"},
 	{regexp.MustCompile(`(?i)SFW/([\w.\-]+)`), "sing-box (SFW)"},
 	{regexp.MustCompile(`(?i)sing-box/([\w.\-]+)`), "sing-box"},
 	{regexp.MustCompile(`(?i)FlClash/([\w.\-]+)`), "FlClash"},
+	{regexp.MustCompile(`(?i)Koala[.\- ]?Clash/([\w.\-]+)`), "Koala Clash"},
+	{regexp.MustCompile(`(?i)ClashX(?:[.\- ]?(?:Pro|Meta))?/([\w.\-]+)`), "ClashX"},
 	{regexp.MustCompile(`(?i)ClashMetaForAndroid/([\w.\-]+)`), "Clash Meta for Android"},
 	{regexp.MustCompile(`(?i)Clash[.\-]?Verge(?:[ \-]?Rev)?/([\w.\-]+)`), "Clash Verge"},
 	{regexp.MustCompile(`(?i)Clash[.\-]?Meta/([\w.\-]+)`), "Clash Meta"},
 	{regexp.MustCompile(`(?i)ClashForAndroid/([\w.\-]+)`), "Clash for Android"},
+	{regexp.MustCompile(`(?i)Mihomo(?:[.\- ]?Party)?/([\w.\-]+)`), "Mihomo"},
 	{regexp.MustCompile(`(?i)Stash/([\w.\-]+)`), "Stash"},
 	{regexp.MustCompile(`(?i)\bClash/([\w.\-]+)`), "Clash"},
 	{regexp.MustCompile(`(?i)NekoBox(?:ForAndroid)?/([\w.\-]+)`), "NekoBox"},
@@ -291,6 +424,12 @@ func androidModelName(raw string) string {
 	case strings.HasPrefix(low, "cph"):
 		return "OPPO/OnePlus " + raw
 	}
+	if m := reXiaomiCode.FindString(raw); m != "" {
+		return "Xiaomi " + m
+	}
+	if m := reHuaweiCode.FindString(raw); m != "" {
+		return "Huawei/Honor " + m
+	}
 	return raw
 }
 
@@ -384,11 +523,13 @@ var samsungModels = map[string]string{
 	"SM-S928": "S24 Ultra", "SM-S926": "S24+", "SM-S921": "S24",
 	"SM-S918": "S23 Ultra", "SM-S916": "S23+", "SM-S911": "S23",
 	"SM-S908": "S22 Ultra", "SM-S906": "S22+", "SM-S901": "S22",
+	"SM-S721": "S24 FE", "SM-S711": "S23 FE",
 	"SM-G998": "S21 Ultra", "SM-G996": "S21+", "SM-G991": "S21",
 	"SM-G988": "S20 Ultra", "SM-G986": "S20+", "SM-G985": "S20+", "SM-G981": "S20", "SM-G980": "S20",
 	"SM-N986": "Note20 Ultra", "SM-N985": "Note20 Ultra", "SM-N981": "Note20", "SM-N980": "Note20",
-	"SM-A556": "A55 5G", "SM-A546": "A54 5G", "SM-A536": "A53 5G", "SM-A528": "A52s 5G",
-	"SM-A356": "A35 5G", "SM-A346": "A34 5G", "SM-A336": "A33 5G", "SM-A256": "A25 5G", "SM-A156": "A15 5G",
+	"SM-A566": "A56 5G", "SM-A556": "A55 5G", "SM-A546": "A54 5G", "SM-A536": "A53 5G", "SM-A528": "A52s 5G",
+	"SM-A366": "A36 5G", "SM-A356": "A35 5G", "SM-A346": "A34 5G", "SM-A336": "A33 5G",
+	"SM-A266": "A26 5G", "SM-A256": "A25 5G", "SM-A166": "A16 5G", "SM-A156": "A15 5G",
 	"SM-A057": "A05s", "SM-A055": "A05",
 	"SM-F956": "Z Fold6", "SM-F946": "Z Fold5", "SM-F936": "Z Fold4", "SM-F926": "Z Fold3",
 	"SM-F741": "Z Flip6", "SM-F731": "Z Flip5", "SM-F721": "Z Flip4", "SM-F711": "Z Flip3",

@@ -17709,6 +17709,15 @@
                       "osVersion": "15",
                       "deviceModel": "Google Pixel 9",
                       "clientApp": "Happ 1.0",
+                      "lastNetPrefix": "203.0.113.0/24",
+                      "acceptLang": "en-us",
+                      "subFormat": "raw",
+                      "tlsFingerprint": "t13d1516h2_8daaf6152771_e5627efa2ab1",
+                      "confidence": "high",
+                      "seenCount": 4,
+                      "netChanges": 1,
+                      "activeOnNetwork": true,
+                      "liveNetCount": 1,
                       "estimated": false,
                       "fingerprint": "6ad17c93e821"
                     }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -14,17 +15,19 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 type HwidRequest struct {
-	Hwid        string
-	UserAgent   string
-	DeviceOS    string
-	OsVersion   string
-	DeviceModel string
-	ClientApp   string
-	ClientIP    string
+	Hwid           string
+	UserAgent      string
+	DeviceOS       string
+	OsVersion      string
+	DeviceModel    string
+	ClientApp      string
+	ClientIP       string
+	AcceptLang     string
+	SubFormat      string
+	TlsFingerprint string
 }
 
 type HwidGateResult struct {
@@ -58,17 +61,27 @@ var errClientHwidWriteNotSerialized = errors.New("client HWID write requires the
 var errHwidUnblockNoFreeSlot = errors.New("device limit reached: remove a device or raise the limit before unblocking this one")
 
 type ClientHwidInfo struct {
-	Id          int    `json:"id"`
-	Blocked     bool   `json:"blocked"`
-	FirstSeen   int64  `json:"firstSeen"`
-	LastSeen    int64  `json:"lastSeen"`
-	UserAgent   string `json:"userAgent"`
-	DeviceOS    string `json:"deviceOs"`
-	OsVersion   string `json:"osVersion"`
-	DeviceModel string `json:"deviceModel"`
-	ClientApp   string `json:"clientApp"`
-	Estimated   bool   `json:"estimated"`
-	Fingerprint string `json:"fingerprint"`
+	Id                int      `json:"id"`
+	Blocked           bool     `json:"blocked"`
+	FirstSeen         int64    `json:"firstSeen"`
+	LastSeen          int64    `json:"lastSeen"`
+	UserAgent         string   `json:"userAgent"`
+	DeviceOS          string   `json:"deviceOs"`
+	OsVersion         string   `json:"osVersion"`
+	DeviceModel       string   `json:"deviceModel"`
+	ClientApp         string   `json:"clientApp"`
+	LastNetPrefix     string   `json:"lastNetPrefix,omitempty"`
+	AcceptLang        string   `json:"acceptLang,omitempty"`
+	SubFormat         string   `json:"subFormat,omitempty"`
+	TlsFingerprint    string   `json:"tlsFingerprint,omitempty"`
+	Confidence        string   `json:"confidence,omitempty"`
+	SeenCount         int      `json:"seenCount,omitempty"`
+	NetChanges        int      `json:"netChanges,omitempty"`
+	ActiveOnNetwork   bool     `json:"activeOnNetwork,omitempty"`
+	LiveNetCount      int      `json:"liveNetCount,omitempty"`
+	UnmatchedLiveNets []string `json:"unmatchedLiveNets,omitempty"`
+	Estimated         bool     `json:"estimated"`
+	Fingerprint       string   `json:"fingerprint"`
 }
 
 func hashHwid(raw string) string {
@@ -92,15 +105,27 @@ func trimHwidMeta(s string) string {
 	return s
 }
 
+func trimHwidShort(s string, maxLen int) string {
+	s = strings.TrimSpace(s)
+	r := []rune(s)
+	if len(r) > maxLen {
+		return string(r[:maxLen])
+	}
+	return s
+}
+
 func normalizeHwidRequest(req HwidRequest) HwidRequest {
 	return HwidRequest{
-		Hwid:        strings.TrimSpace(req.Hwid),
-		UserAgent:   trimHwidMeta(req.UserAgent),
-		DeviceOS:    trimHwidMeta(req.DeviceOS),
-		OsVersion:   trimHwidMeta(req.OsVersion),
-		DeviceModel: trimHwidMeta(req.DeviceModel),
-		ClientApp:   trimHwidMeta(req.ClientApp),
-		ClientIP:    strings.TrimSpace(req.ClientIP),
+		Hwid:           strings.TrimSpace(req.Hwid),
+		UserAgent:      trimHwidMeta(req.UserAgent),
+		DeviceOS:       trimHwidMeta(req.DeviceOS),
+		OsVersion:      trimHwidMeta(req.OsVersion),
+		DeviceModel:    trimHwidMeta(req.DeviceModel),
+		ClientApp:      trimHwidMeta(req.ClientApp),
+		ClientIP:       strings.TrimSpace(req.ClientIP),
+		AcceptLang:     strings.ToLower(strings.ReplaceAll(trimHwidShort(req.AcceptLang, 32), "_", "-")),
+		SubFormat:      strings.ToLower(trimHwidShort(req.SubFormat, 32)),
+		TlsFingerprint: strings.ToLower(trimHwidShort(req.TlsFingerprint, 64)),
 	}
 }
 
@@ -197,9 +222,9 @@ func (s *ClientService) EnforceHwidForSubID(subID string, req HwidRequest) (Hwid
 				res.Blocked = true
 				return nil
 			}
-			if err := tx.Model(&model.ClientHwid{}).Where("id = ?", existing.Id).Updates(map[string]any{
-				"last_seen": now, "user_agent": req.UserAgent, "device_os": req.DeviceOS, "os_version": req.OsVersion, "device_model": req.DeviceModel, "client_app": req.ClientApp,
-			}).Error; err != nil {
+			netPrefix := ipPrefixLabel(req.ClientIP)
+			updates := buildRealHwidUpdates(existing, req, netPrefix, now)
+			if err := tx.Model(&model.ClientHwid{}).Where("id = ?", existing.Id).Updates(updates).Error; err != nil {
 				return err
 			}
 			var count int64
@@ -224,7 +249,22 @@ func (s *ClientService) EnforceHwidForSubID(subID string, req HwidRequest) (Hwid
 			res.LimitReached = true
 			return nil
 		}
-		if err := tx.Create(&model.ClientHwid{SubID: subID, HwidHash: hwidHash, FirstSeen: now, LastSeen: now, UserAgent: req.UserAgent, DeviceOS: req.DeviceOS, OsVersion: req.OsVersion, DeviceModel: req.DeviceModel, ClientApp: req.ClientApp}).Error; err != nil {
+		if err := tx.Create(&model.ClientHwid{
+			SubID:          subID,
+			HwidHash:       hwidHash,
+			FirstSeen:      now,
+			LastSeen:       now,
+			UserAgent:      req.UserAgent,
+			DeviceOS:       req.DeviceOS,
+			OsVersion:      req.OsVersion,
+			DeviceModel:    req.DeviceModel,
+			ClientApp:      req.ClientApp,
+			LastNetPrefix:  ipPrefixLabel(req.ClientIP),
+			AcceptLang:     req.AcceptLang,
+			SubFormat:      req.SubFormat,
+			TlsFingerprint: req.TlsFingerprint,
+			SeenCount:      1,
+		}).Error; err != nil {
 			return err
 		}
 		dropEstimatedTwin(tx, subID, req)
@@ -236,12 +276,45 @@ func (s *ClientService) EnforceHwidForSubID(subID string, req HwidRequest) (Hwid
 	return res, err
 }
 
+func buildRealHwidUpdates(existing model.ClientHwid, req HwidRequest, netPrefix string, now int64) map[string]any {
+	seen := max(existing.SeenCount, 1) + 1
+	netChanges := existing.NetChanges
+	if netPrefix != "" && existing.LastNetPrefix != "" && existing.LastNetPrefix != netPrefix {
+		netChanges++
+	}
+	updates := map[string]any{
+		"last_seen":    now,
+		"user_agent":   req.UserAgent,
+		"device_os":    req.DeviceOS,
+		"os_version":   req.OsVersion,
+		"device_model": req.DeviceModel,
+		"client_app":   req.ClientApp,
+		"seen_count":   seen,
+		"net_changes":  netChanges,
+	}
+	if netPrefix != "" {
+		updates["last_net_prefix"] = netPrefix
+	}
+	if req.AcceptLang != "" {
+		updates["accept_lang"] = req.AcceptLang
+	}
+	if req.SubFormat != "" {
+		updates["sub_format"] = req.SubFormat
+	}
+	if req.TlsFingerprint != "" {
+		updates["tls_fp"] = req.TlsFingerprint
+	}
+	return updates
+}
+
 // trackUnlimitedHwid lists devices of a sub with no HWID limit in the panel. It is
 // best-effort: a failed write must not deny a subscription nothing restricts.
 // False means the sub has a limit by now and no row was written.
 func trackUnlimitedHwid(db *gorm.DB, subID string, req HwidRequest) bool {
 	limited := false
 	now := time.Now().UnixMilli()
+	hwidHash := hashHwid(req.Hwid)
+	netPrefix := ipPrefixLabel(req.ClientIP)
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// A row landing behind setClientLimitHwidByEmailTx's trim would stay registered
 		// above the limit, so the caller's read does not count here.
@@ -252,10 +325,31 @@ func trackUnlimitedHwid(db *gorm.DB, subID string, req HwidRequest) bool {
 		if limited = limit > 0; limited {
 			return nil
 		}
-		return tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "sub_id"}, {Name: "hwid_hash"}},
-			DoUpdates: clause.AssignmentColumns([]string{"last_seen", "user_agent", "device_os", "os_version", "device_model", "client_app"}),
-		}).Create(&model.ClientHwid{SubID: subID, HwidHash: hashHwid(req.Hwid), FirstSeen: now, LastSeen: now, UserAgent: req.UserAgent, DeviceOS: req.DeviceOS, OsVersion: req.OsVersion, DeviceModel: req.DeviceModel, ClientApp: req.ClientApp}).Error
+		var existing model.ClientHwid
+		err = tx.Where("sub_id = ? AND hwid_hash = ?", subID, hwidHash).First(&existing).Error
+		if err == nil {
+			updates := buildRealHwidUpdates(existing, req, netPrefix, now)
+			return tx.Model(&model.ClientHwid{}).Where("id = ?", existing.Id).Updates(updates).Error
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		return tx.Create(&model.ClientHwid{
+			SubID:          subID,
+			HwidHash:       hwidHash,
+			FirstSeen:      now,
+			LastSeen:       now,
+			UserAgent:      req.UserAgent,
+			DeviceOS:       req.DeviceOS,
+			OsVersion:      req.OsVersion,
+			DeviceModel:    req.DeviceModel,
+			ClientApp:      req.ClientApp,
+			LastNetPrefix:  netPrefix,
+			AcceptLang:     req.AcceptLang,
+			SubFormat:      req.SubFormat,
+			TlsFingerprint: req.TlsFingerprint,
+			SeenCount:      1,
+		}).Error
 	})
 	if err != nil {
 		logger.Warning("track HWID for unlimited subscription failed:", err)
@@ -268,23 +362,70 @@ func trackUnlimitedHwid(db *gorm.DB, subID string, req HwidRequest) bool {
 }
 
 const (
-	estimatedHwidPrefix    = "est:"
-	estimatedHwidTTLMs     = 30 * 24 * 60 * 60 * 1000
-	estimatedMigrateAfter  = 15 * 60 * 1000
-	maxEstimatedPerSubID   = 20
-	estimatedPruneScanMax  = 1000
-	estimatedHashHalfChars = 32
+	estimatedHwidPrefix     = "est:"
+	estimatedHwidTTLMs      = 30 * 24 * 60 * 60 * 1000
+	estimatedMigrateAfter   = 15 * 60 * 1000
+	estimatedStalePreferMs  = 6 * 60 * 60 * 1000
+	estimatedMatchThreshold = 5
+	maxEstimatedPerSubID    = 20
+	estimatedPruneScanMax   = 1000
+	estimatedHashHalfChars  = 32
 )
 
-var digitRuns = regexp.MustCompile(`[0-9]+`)
+var (
+	uaBuildRe   = regexp.MustCompile(`(?i)\bbuild/[a-z0-9._\-]+`)
+	uaVersionRe = regexp.MustCompile(`(?i)(?:/|\s+)v?\d+(?:\.\d+)*(?:-[a-z0-9.]+)?(?=\s|$|[;),])`)
+	uaSpaceRe   = regexp.MustCompile(`\s+`)
+)
 
-// estimatedAppName drops the trailing version token: "Happ 2.1.0" -> "Happ".
+// estimatedAppName drops the trailing version token: "Happ 2.1.0" -> "Happ",
+// "v2rayNG v1.9.0" -> "v2rayNG".
 func estimatedAppName(app string) string {
 	f := strings.Fields(app)
-	if len(f) > 1 && len(f[len(f)-1]) > 0 && f[len(f)-1][0] >= '0' && f[len(f)-1][0] <= '9' {
-		f = f[:len(f)-1]
+	if len(f) > 1 {
+		last := f[len(f)-1]
+		if len(last) > 0 && last[0] >= '0' && last[0] <= '9' {
+			f = f[:len(f)-1]
+		} else if len(last) > 1 && (last[0] == 'v' || last[0] == 'V') && last[1] >= '0' && last[1] <= '9' {
+			f = f[:len(f)-1]
+		}
 	}
 	return strings.Join(f, " ")
+}
+
+func majorOsVersion(ver string) string {
+	ver = strings.TrimSpace(ver)
+	if ver == "" || ver == "10/11" {
+		return ver
+	}
+	if idx := strings.IndexAny(ver, "._- "); idx >= 0 {
+		ver = ver[:idx]
+	}
+	if ver != "" && ver[0] >= '0' && ver[0] <= '9' {
+		return ver
+	}
+	return ""
+}
+
+func primaryLangTag(lang string) string {
+	lang = strings.ToLower(strings.TrimSpace(lang))
+	if before, _, ok := strings.Cut(lang, "-"); ok {
+		return before
+	}
+	return lang
+}
+
+// normalizeUaSignature strips build IDs and version tokens while preserving
+// hardware model identifiers (e.g., SM-S928B, iPhone15,2, 2312DRA50G).
+func normalizeUaSignature(ua string) string {
+	ua = strings.ToLower(strings.TrimSpace(ua))
+	if ua == "" {
+		return ""
+	}
+	ua = uaBuildRe.ReplaceAllString(ua, "build/")
+	ua = uaVersionRe.ReplaceAllString(ua, "")
+	ua = uaSpaceRe.ReplaceAllString(ua, " ")
+	return strings.TrimSpace(ua)
 }
 
 func ipPrefixForFingerprint(raw string) string {
@@ -298,46 +439,297 @@ func ipPrefixForFingerprint(raw string) string {
 	return ip.Mask(net.CIDRMask(64, 128)).String()
 }
 
-// estimatedKind describes what kind of client sent a request without a HWID:
-// app, model and OS when they are known, otherwise the User-Agent with its
-// numbers removed (so a custom or generic UA still identifies the client and
-// version bumps do not create a new device). "" means nothing to go on.
-func estimatedKind(req HwidRequest) string {
+func ipPrefixLabel(raw string) string {
+	ip := net.ParseIP(strings.TrimSpace(raw))
+	if ip == nil {
+		return ""
+	}
+	if v4 := ip.To4(); v4 != nil {
+		return v4.Mask(net.CIDRMask(24, 32)).String() + "/24"
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+}
+
+func estimatedBaseKind(req HwidRequest) string {
 	app := strings.ToLower(estimatedAppName(req.ClientApp))
 	model := strings.ToLower(strings.TrimSpace(req.DeviceModel))
 	osName := strings.ToLower(strings.TrimSpace(req.DeviceOS))
-	if app != "" || model != "" || osName != "" {
-		return strings.Join([]string{app, model, osName}, "|")
+	if app == "" && model == "" && osName == "" {
+		return ""
 	}
-	ua := strings.ToLower(strings.TrimSpace(digitRuns.ReplaceAllString(req.UserAgent, "")))
+	return strings.Join([]string{app, model, osName}, "|")
+}
+
+// estimatedKind describes what kind of client sent a request without a HWID:
+// app, model, OS and major OS version when known (omitting osMajor when blank
+// so legacy fingerprints remain compatible), otherwise the normalized User-Agent
+// signature preserving device model tokens. "" means nothing to go on.
+func estimatedKind(req HwidRequest) string {
+	if base := estimatedBaseKind(req); base != "" {
+		if osMaj := strings.ToLower(majorOsVersion(req.OsVersion)); osMaj != "" {
+			return base + "|" + osMaj
+		}
+		return base
+	}
+	ua := normalizeUaSignature(req.UserAgent)
 	if ua == "" {
 		return ""
 	}
 	return "ua:" + ua
 }
 
-// estimatedHwidHash is kindHash(32 hex) + networkHash(32 hex): the first half
-// groups the same kind of client, the second half tells networks apart.
+// estimatedVariantKey adds passive request signals (language, sub format, TLS
+// fingerprint, and UA signature for generic app-less clients) to separate
+// distinct devices sharing the same kind and /24 CGNAT prefix.
+func estimatedVariantKey(req HwidRequest) string {
+	var parts []string
+	if req.AcceptLang != "" {
+		parts = append(parts, "l:"+strings.ToLower(req.AcceptLang))
+	}
+	if req.SubFormat != "" {
+		parts = append(parts, "f:"+strings.ToLower(req.SubFormat))
+	}
+	if req.TlsFingerprint != "" {
+		parts = append(parts, "t:"+strings.ToLower(req.TlsFingerprint))
+	}
+	if estimatedAppName(req.ClientApp) == "" && estimatedBaseKind(req) != "" {
+		if ua := normalizeUaSignature(req.UserAgent); ua != "" {
+			parts = append(parts, "u:"+ua)
+		}
+	}
+	return strings.Join(parts, "|")
+}
+
+// estimatedHwidHash is kindHash(32 hex) + variantNetworkHash(32 hex): the first
+// half groups the same kind of client, the second half separates networks and
+// passive fingerprints (falling back to "net:<prefix>" when no extra signal is present).
 func estimatedHwidHash(req HwidRequest) string {
 	kind := estimatedKind(req)
 	if kind == "" {
 		return ""
 	}
-	return estimatedKindHash(kind) + hashHwid("net:" + ipPrefixForFingerprint(req.ClientIP))[:estimatedHashHalfChars]
+	netKey := "net:" + ipPrefixForFingerprint(req.ClientIP)
+	if variant := estimatedVariantKey(req); variant != "" {
+		netKey += "|" + variant
+	}
+	return estimatedKindHash(kind) + hashHwid(netKey)[:estimatedHashHalfChars]
 }
 
 func estimatedKindHash(kind string) string {
 	return hashHwid(estimatedHwidPrefix + kind)[:estimatedHashHalfChars]
 }
 
+func isGenericDeviceModel(m string) bool {
+	switch strings.ToLower(strings.TrimSpace(m)) {
+	case "", "iphone", "ipad", "ipod touch", "mac", "windows pc", "linux pc":
+		return true
+	}
+	return false
+}
+
+func computeEstimatedConfidence(req HwidRequest, netPrefix string) string {
+	score := 0
+	if strings.TrimSpace(req.DeviceModel) != "" {
+		if isGenericDeviceModel(req.DeviceModel) {
+			score++
+		} else {
+			score += 2
+		}
+	}
+	if strings.TrimSpace(req.ClientApp) != "" {
+		score += 2
+	}
+	if strings.TrimSpace(req.DeviceOS) != "" {
+		if strings.TrimSpace(req.OsVersion) != "" {
+			score += 2
+		} else {
+			score++
+		}
+	}
+	if req.TlsFingerprint != "" {
+		score += 2
+	}
+	if req.AcceptLang != "" {
+		score++
+	}
+	if req.SubFormat != "" {
+		score++
+	}
+	if netPrefix != "" {
+		score++
+	}
+	switch {
+	case score >= 7:
+		return "high"
+	case score >= 4:
+		return "medium"
+	default:
+		return "low"
+	}
+}
+
+func reqFromHwidRow(r model.ClientHwid) HwidRequest {
+	return HwidRequest{
+		UserAgent:      r.UserAgent,
+		DeviceOS:       r.DeviceOS,
+		OsVersion:      r.OsVersion,
+		DeviceModel:    r.DeviceModel,
+		ClientApp:      r.ClientApp,
+		AcceptLang:     r.AcceptLang,
+		SubFormat:      r.SubFormat,
+		TlsFingerprint: r.TlsFingerprint,
+	}
+}
+
+// scoreEstimatedMatch evaluates whether an incoming no-HWID request belongs to
+// an existing unblocked estimated row. Returns -1 on any hard signal conflict or
+// concurrent activity from a different network.
+func scoreEstimatedMatch(row model.ClientHwid, req HwidRequest, hash, netPrefix string, now int64) int {
+	rApp := strings.ToLower(estimatedAppName(row.ClientApp))
+	nApp := strings.ToLower(estimatedAppName(req.ClientApp))
+	if rApp != "" && nApp != "" && rApp != nApp {
+		return -1
+	}
+	rOS := strings.ToLower(strings.TrimSpace(row.DeviceOS))
+	nOS := strings.ToLower(strings.TrimSpace(req.DeviceOS))
+	if rOS != "" && nOS != "" && rOS != nOS {
+		return -1
+	}
+	rMaj := strings.ToLower(majorOsVersion(row.OsVersion))
+	nMaj := strings.ToLower(majorOsVersion(req.OsVersion))
+	if rMaj != "" && nMaj != "" && rMaj != nMaj {
+		return -1
+	}
+	rModel := strings.ToLower(strings.TrimSpace(row.DeviceModel))
+	nModel := strings.ToLower(strings.TrimSpace(req.DeviceModel))
+	if rModel != "" && nModel != "" && rModel != nModel {
+		return -1
+	}
+	if row.SubFormat != "" && req.SubFormat != "" && !strings.EqualFold(row.SubFormat, req.SubFormat) {
+		return -1
+	}
+	if row.TlsFingerprint != "" && req.TlsFingerprint != "" && !strings.EqualFold(row.TlsFingerprint, req.TlsFingerprint) {
+		return -1
+	}
+	rLang := primaryLangTag(row.AcceptLang)
+	nLang := primaryLangTag(req.AcceptLang)
+	if rLang != "" && nLang != "" && rLang != nLang {
+		return -1
+	}
+	if rApp == "" || nApp == "" {
+		rUA := normalizeUaSignature(row.UserAgent)
+		nUA := normalizeUaSignature(req.UserAgent)
+		if rUA != "" && nUA != "" && rUA != nUA {
+			return -1
+		}
+	}
+
+	// Keep concurrent requests from different /24 or /64 networks separated.
+	rowNetDiffers := (row.LastNetPrefix != "" && netPrefix != "" && row.LastNetPrefix != netPrefix) ||
+		(row.LastNetPrefix == "" && netPrefix != "" && row.HwidHash != hash)
+	if rowNetDiffers && now-row.LastSeen < estimatedMigrateAfter {
+		return -1
+	}
+
+	rowReq := reqFromHwidRow(row)
+	kindHash := estimatedKindHash(estimatedKind(req))
+	base := estimatedBaseKind(req)
+	rowBase := estimatedBaseKind(rowReq)
+	sameKind := strings.HasPrefix(row.HwidHash, kindHash)
+	legacyBaseMatch := base != "" && base == rowBase && (row.OsVersion == "" || req.OsVersion == "")
+	if !sameKind && !legacyBaseMatch {
+		return -1
+	}
+
+	score := 5
+	if row.TlsFingerprint != "" && req.TlsFingerprint != "" && strings.EqualFold(row.TlsFingerprint, req.TlsFingerprint) {
+		score += 4
+	}
+	if row.AcceptLang != "" && req.AcceptLang != "" {
+		if strings.EqualFold(row.AcceptLang, req.AcceptLang) {
+			score += 2
+		} else {
+			score++
+		}
+	}
+	if row.SubFormat != "" && req.SubFormat != "" && strings.EqualFold(row.SubFormat, req.SubFormat) {
+		score += 2
+	}
+	if row.LastNetPrefix != "" && netPrefix != "" && row.LastNetPrefix == netPrefix {
+		score += 3
+	}
+	if now-row.LastSeen >= estimatedMigrateAfter {
+		score++
+	}
+	if now-row.LastSeen >= estimatedStalePreferMs {
+		score++
+	}
+	return score
+}
+
+func buildEstimatedMeta(existing *model.ClientHwid, req HwidRequest, netPrefix, hash string, now int64) map[string]any {
+	seen := 1
+	netChanges := 0
+	effectiveReq := req
+	if existing != nil {
+		seen = max(existing.SeenCount, 1) + 1
+		netChanges = existing.NetChanges
+		if netPrefix != "" && existing.LastNetPrefix != "" && existing.LastNetPrefix != netPrefix {
+			netChanges++
+		}
+		if effectiveReq.AcceptLang == "" {
+			effectiveReq.AcceptLang = existing.AcceptLang
+		}
+		if effectiveReq.SubFormat == "" {
+			effectiveReq.SubFormat = existing.SubFormat
+		}
+		if effectiveReq.TlsFingerprint == "" {
+			effectiveReq.TlsFingerprint = existing.TlsFingerprint
+		}
+		if effectiveReq.OsVersion == "" {
+			effectiveReq.OsVersion = existing.OsVersion
+		}
+	}
+	effectiveNet := netPrefix
+	if effectiveNet == "" && existing != nil {
+		effectiveNet = existing.LastNetPrefix
+	}
+	meta := map[string]any{
+		"last_seen":    now,
+		"user_agent":   req.UserAgent,
+		"device_os":    req.DeviceOS,
+		"os_version":   effectiveReq.OsVersion,
+		"device_model": req.DeviceModel,
+		"client_app":   req.ClientApp,
+		"seen_count":   seen,
+		"net_changes":  netChanges,
+		"confidence":   computeEstimatedConfidence(effectiveReq, effectiveNet),
+	}
+	if effectiveNet != "" {
+		meta["last_net_prefix"] = effectiveNet
+	}
+	if effectiveReq.AcceptLang != "" {
+		meta["accept_lang"] = effectiveReq.AcceptLang
+	}
+	if effectiveReq.SubFormat != "" {
+		meta["sub_format"] = effectiveReq.SubFormat
+	}
+	if effectiveReq.TlsFingerprint != "" {
+		meta["tls_fp"] = effectiveReq.TlsFingerprint
+	}
+	if hash != "" {
+		meta["hwid_hash"] = hash
+	}
+	return meta
+}
+
 // trackEstimatedHwid lists a device that sent no HWID. Best effort and
 // display-only: estimated rows are excluded from every limit count.
 //
-// One device that changes network (Wi-Fi <-> mobile) must not become two
-// rows, so the network only separates clients that are active at the same
-// time: a request from a new network takes over the row of the same kind that
-// has been quiet for estimatedMigrateAfter, and only becomes a new row when
-// every row of that kind was seen more recently than that.
+// Matching uses multi-signal scoring instead of a blind 15-minute overwrite:
+// compatible rows absorb app bumps and quiet network changes (incrementing
+// seen_count and net_changes), while conflicting OS major versions, formats,
+// languages, TLS fingerprints, or concurrent networks stay separate rows.
 func trackEstimatedHwid(db *gorm.DB, subID string, req HwidRequest) {
 	hash := estimatedHwidHash(req)
 	if hash == "" {
@@ -347,30 +739,58 @@ func trackEstimatedHwid(db *gorm.DB, subID string, req HwidRequest) {
 	if err := db.Model(&model.ClientRecord{}).Where("sub_id = ?", subID).Count(&known).Error; err != nil || known == 0 {
 		return
 	}
-	kindHash := hash[:estimatedHashHalfChars]
+	netPrefix := ipPrefixLabel(req.ClientIP)
 	now := time.Now().UnixMilli()
 	err := db.Transaction(func(tx *gorm.DB) error {
 		var rows []model.ClientHwid
-		if err := tx.Where("sub_id = ? AND estimated = ? AND hwid_hash LIKE ?", subID, true, kindHash+"%").
-			Order("last_seen DESC").Find(&rows).Error; err != nil {
+		if err := tx.Where("sub_id = ? AND estimated = ?", subID, true).
+			Order("last_seen DESC").Order("id DESC").Find(&rows).Error; err != nil {
 			return err
 		}
-		meta := map[string]any{
-			"last_seen": now, "user_agent": req.UserAgent, "device_os": req.DeviceOS,
-			"os_version": req.OsVersion, "device_model": req.DeviceModel, "client_app": req.ClientApp,
-		}
-		for _, r := range rows {
-			if r.HwidHash == hash {
-				return tx.Model(&model.ClientHwid{}).Where("id = ?", r.Id).Updates(meta).Error
+		for i := range rows {
+			if rows[i].HwidHash == hash {
+				if rows[i].Blocked {
+					return nil
+				}
+				meta := buildEstimatedMeta(&rows[i], req, netPrefix, "", now)
+				return tx.Model(&model.ClientHwid{}).Where("id = ?", rows[i].Id).Updates(meta).Error
 			}
 		}
-		for _, r := range rows {
-			if now-r.LastSeen >= estimatedMigrateAfter {
-				meta["hwid_hash"] = hash
-				return tx.Model(&model.ClientHwid{}).Where("id = ?", r.Id).Updates(meta).Error
+		bestIdx := -1
+		bestScore := estimatedMatchThreshold - 1
+		for i := range rows {
+			if rows[i].Blocked {
+				continue
+			}
+			sc := scoreEstimatedMatch(rows[i], req, hash, netPrefix, now)
+			if sc > bestScore {
+				bestScore = sc
+				bestIdx = i
 			}
 		}
-		return tx.Create(&model.ClientHwid{SubID: subID, HwidHash: hash, FirstSeen: now, LastSeen: now, UserAgent: req.UserAgent, DeviceOS: req.DeviceOS, OsVersion: req.OsVersion, DeviceModel: req.DeviceModel, ClientApp: req.ClientApp, Estimated: true}).Error
+		if bestIdx >= 0 {
+			meta := buildEstimatedMeta(&rows[bestIdx], req, netPrefix, hash, now)
+			return tx.Model(&model.ClientHwid{}).Where("id = ?", rows[bestIdx].Id).Updates(meta).Error
+		}
+		return tx.Create(&model.ClientHwid{
+			SubID:          subID,
+			HwidHash:       hash,
+			FirstSeen:      now,
+			LastSeen:       now,
+			UserAgent:      req.UserAgent,
+			DeviceOS:       req.DeviceOS,
+			OsVersion:      req.OsVersion,
+			DeviceModel:    req.DeviceModel,
+			ClientApp:      req.ClientApp,
+			LastNetPrefix:  netPrefix,
+			AcceptLang:     req.AcceptLang,
+			SubFormat:      req.SubFormat,
+			TlsFingerprint: req.TlsFingerprint,
+			Confidence:     computeEstimatedConfidence(req, netPrefix),
+			SeenCount:      1,
+			NetChanges:     0,
+			Estimated:      true,
+		}).Error
 	})
 	if err != nil {
 		logger.Warning("track estimated device failed:", err)
@@ -379,25 +799,37 @@ func trackEstimatedHwid(db *gorm.DB, subID string, req HwidRequest) {
 	pruneEstimatedHwids(db, subID, now)
 }
 
-// estimatedKindBlocked reports whether the admin blocked an estimated device of
-// this request's kind (same app, model and system). An estimated device has no
-// HWID, so the ban covers every no-HWID request of that kind on the subscription.
-// The blocked rows are touched so the admin sees the attempts.
+// estimatedKindBlocked reports whether the admin blocked an estimated device
+// matching this request's kind (including legacy rows stored without osMajor).
+// Blocked rows are touched so the admin sees recent attempts.
 func estimatedKindBlocked(db *gorm.DB, subID string, req HwidRequest) bool {
 	kind := estimatedKind(req)
 	if kind == "" {
 		return false
 	}
-	prefix := estimatedKindHash(kind) + "%"
-	var blocked int64
-	if err := db.Model(&model.ClientHwid{}).
-		Where("sub_id = ? AND estimated = ? AND blocked = ? AND hwid_hash LIKE ?", subID, true, true, prefix).
-		Count(&blocked).Error; err != nil || blocked == 0 {
+	kindHash := estimatedKindHash(kind)
+	var rows []model.ClientHwid
+	if err := db.Where("sub_id = ? AND estimated = ? AND blocked = ?", subID, true, true).Find(&rows).Error; err != nil || len(rows) == 0 {
 		return false
 	}
+	baseKind := estimatedBaseKind(req)
+	baseHash := ""
+	if baseKind != "" && baseKind != kind {
+		baseHash = estimatedKindHash(baseKind)
+	}
+	var matchedIDs []int
+	for _, r := range rows {
+		if strings.HasPrefix(r.HwidHash, kindHash) || (baseHash != "" && r.OsVersion == "" && strings.HasPrefix(r.HwidHash, baseHash)) {
+			matchedIDs = append(matchedIDs, r.Id)
+		}
+	}
+	if len(matchedIDs) == 0 {
+		return false
+	}
+	now := time.Now().UnixMilli()
 	_ = db.Model(&model.ClientHwid{}).
-		Where("sub_id = ? AND estimated = ? AND blocked = ? AND hwid_hash LIKE ?", subID, true, true, prefix).
-		Update("last_seen", time.Now().UnixMilli()).Error
+		Where("id IN ?", matchedIDs).
+		Updates(map[string]any{"last_seen": now, "seen_count": gorm.Expr("seen_count + 1")}).Error
 	return true
 }
 
@@ -434,6 +866,15 @@ func dropEstimatedTwin(db *gorm.DB, subID string, req HwidRequest) {
 		Order("last_seen DESC").Limit(1).Pluck("id", &id).Error
 	if err == nil && id != 0 {
 		_ = db.Where("id = ?", id).Delete(&model.ClientHwid{}).Error
+		return
+	}
+	if base := estimatedBaseKind(req); base != "" && base != kind {
+		err = db.Model(&model.ClientHwid{}).
+			Where("sub_id = ? AND estimated = ? AND blocked = ? AND os_version = ? AND hwid_hash LIKE ?", subID, true, false, "", estimatedKindHash(base)+"%").
+			Order("last_seen DESC").Limit(1).Pluck("id", &id).Error
+		if err == nil && id != 0 {
+			_ = db.Where("id = ?", id).Delete(&model.ClientHwid{}).Error
+		}
 	}
 }
 
@@ -512,6 +953,33 @@ func (s *ClientService) HwidSlotStatusForSubID(subID string) (status HwidSlotSta
 	return status, true, nil
 }
 
+func liveNetPrefixesForSubID(db *gorm.DB, subID string) map[string]struct{} {
+	process := currentXrayProcess()
+	if process == nil {
+		return nil
+	}
+	onlineIPs := process.GetLocalOnlineIPs()
+	if len(onlineIPs) == 0 {
+		return nil
+	}
+	var emails []string
+	if err := db.Model(&model.ClientRecord{}).Where("sub_id = ?", subID).Pluck("email", &emails).Error; err != nil || len(emails) == 0 {
+		return nil
+	}
+	nets := make(map[string]struct{})
+	for _, email := range emails {
+		for _, ip := range onlineIPs[email] {
+			if p := ipPrefixLabel(ip); p != "" {
+				nets[p] = struct{}{}
+			}
+		}
+	}
+	if len(nets) == 0 {
+		return nil
+	}
+	return nets
+}
+
 func (s *ClientService) ListClientHwids(email string) ([]ClientHwidInfo, error) {
 	rec, err := s.GetRecordByEmail(nil, email)
 	if err != nil {
@@ -521,29 +989,66 @@ func (s *ClientService) ListClientHwids(email string) ([]ClientHwidInfo, error) 
 	if subID == "" {
 		return nil, nil
 	}
+	db := database.GetDB()
 	var rows []model.ClientHwid
-	if err := database.GetDB().
+	if err := db.
 		Where("sub_id = ?", subID).
 		Order("last_seen DESC").
 		Order("id DESC").
 		Find(&rows).Error; err != nil {
 		return nil, err
 	}
+	liveNets := liveNetPrefixesForSubID(db, subID)
+	matchedNets := make(map[string]struct{}, len(liveNets))
 	out := make([]ClientHwidInfo, 0, len(rows))
 	for _, r := range rows {
+		confidence := r.Confidence
+		if r.Estimated && confidence == "" {
+			confidence = computeEstimatedConfidence(reqFromHwidRow(r), r.LastNetPrefix)
+		}
+		activeOnNet := false
+		if r.LastNetPrefix != "" && len(liveNets) > 0 {
+			if _, ok := liveNets[r.LastNetPrefix]; ok {
+				activeOnNet = true
+				if !r.Blocked {
+					matchedNets[r.LastNetPrefix] = struct{}{}
+				}
+			}
+		}
 		out = append(out, ClientHwidInfo{
-			Id:          r.Id,
-			Blocked:     r.Blocked,
-			FirstSeen:   r.FirstSeen,
-			LastSeen:    r.LastSeen,
-			UserAgent:   r.UserAgent,
-			DeviceOS:    r.DeviceOS,
-			OsVersion:   r.OsVersion,
-			DeviceModel: r.DeviceModel,
-			ClientApp:   r.ClientApp,
-			Estimated:   r.Estimated,
-			Fingerprint: shortHwidFingerprint(r.HwidHash),
+			Id:              r.Id,
+			Blocked:         r.Blocked,
+			FirstSeen:       r.FirstSeen,
+			LastSeen:        r.LastSeen,
+			UserAgent:       r.UserAgent,
+			DeviceOS:        r.DeviceOS,
+			OsVersion:       r.OsVersion,
+			DeviceModel:     r.DeviceModel,
+			ClientApp:       r.ClientApp,
+			LastNetPrefix:   r.LastNetPrefix,
+			AcceptLang:      r.AcceptLang,
+			SubFormat:       r.SubFormat,
+			TlsFingerprint:  r.TlsFingerprint,
+			Confidence:      confidence,
+			SeenCount:       max(r.SeenCount, 1),
+			NetChanges:      r.NetChanges,
+			ActiveOnNetwork: activeOnNet,
+			Estimated:       r.Estimated,
+			Fingerprint:     shortHwidFingerprint(r.HwidHash),
 		})
+	}
+	if len(out) > 0 && len(liveNets) > 0 {
+		unmatched := make([]string, 0)
+		for netPrefix := range liveNets {
+			if _, ok := matchedNets[netPrefix]; !ok {
+				unmatched = append(unmatched, netPrefix)
+			}
+		}
+		sort.Strings(unmatched)
+		out[0].LiveNetCount = len(liveNets)
+		if len(unmatched) > 0 {
+			out[0].UnmatchedLiveNets = unmatched
+		}
 	}
 	return out, nil
 }

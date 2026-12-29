@@ -1238,7 +1238,18 @@
       "fieldGroup": "Группа",
       "changes": "Изменения",
       "hwidEstimated": "Предположительно (без HWID)",
-      "blockEstimatedHwidConfirm": "Это устройство не отправило HWID. Блокировка отклоняет все запросы подписки без HWID от того же приложения, модели и системы в этой подписке."
+      "blockEstimatedHwidConfirm": "Это устройство не отправило HWID. Блокировка отклоняет все запросы подписки без HWID от того же приложения, модели и системы в этой подписке.",
+      "hwidConfidenceLow": "Низкая уверенность",
+      "hwidConfidenceMedium": "Средняя уверенность",
+      "hwidConfidenceHigh": "Высокая уверенность",
+      "hwidNetwork": "Сеть",
+      "hwidFormat": "Формат",
+      "hwidLanguage": "Язык",
+      "hwidSeenCount": "Запросов",
+      "hwidNetChanges": "Смен сети",
+      "hwidTlsFingerprint": "Отпечаток TLS",
+      "hwidActiveOnline": "Активен в Xray",
+      "hwidLiveNetsWarning": "Активные сети Xray ({count}): {nets} не совпадают ни с одним устройством в списке."
     },
     "groups": {
       "name": "Имя",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. Установите <b>Hiddify</b> (AppImage) или <b>Nekoray</b>.\n2. Откройте страницу ссылок подписки в этом боте и скопируйте свою ссылку.\n3. В приложении добавьте подписку и вставьте ссылку.\n4. Обновите подписку, выберите сервер и подключитесь.",
       "hwidSummary": "🔐 Лимит HWID: {{ .Limit }} · Зарегистрировано устройств: {{ .Count }}\n\n",
       "hwidEstimated": "предположительно",
-      "subLeakDetected": "Возможно, подписку используют совместно: {{ .Count }} разных адресов (предел {{ .Limit }}) за {{ .Hours }} ч"
+      "subLeakDetected": "Возможно, подписку используют совместно: {{ .Count }} разных адресов (предел {{ .Limit }}) за {{ .Hours }} ч",
+      "hwidConfidenceLow": "низкая",
+      "hwidConfidenceMedium": "средняя",
+      "hwidConfidenceHigh": "высокая",
+      "hwidLiveNetsHint": "Активные сети Xray: {{ .Count }} (без совпадения: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Закрыть клавиатуру",

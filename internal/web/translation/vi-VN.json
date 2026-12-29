@@ -1238,7 +1238,18 @@
       "fieldGroup": "Nhóm",
       "changes": "Thay đổi",
       "hwidEstimated": "Ước tính (không có HWID)",
-      "blockEstimatedHwidConfirm": "Thiết bị này không gửi HWID. Chặn sẽ từ chối mọi yêu cầu đăng ký không có HWID từ cùng ứng dụng, mẫu máy và hệ thống trong đăng ký này."
+      "blockEstimatedHwidConfirm": "Thiết bị này không gửi HWID. Chặn sẽ từ chối mọi yêu cầu đăng ký không có HWID từ cùng ứng dụng, mẫu máy và hệ thống trong đăng ký này.",
+      "hwidConfidenceLow": "Độ tin cậy thấp",
+      "hwidConfidenceMedium": "Độ tin cậy trung bình",
+      "hwidConfidenceHigh": "Độ tin cậy cao",
+      "hwidNetwork": "Mạng",
+      "hwidFormat": "Định dạng",
+      "hwidLanguage": "Ngôn ngữ",
+      "hwidSeenCount": "Số lần",
+      "hwidNetChanges": "Đổi mạng",
+      "hwidTlsFingerprint": "Dấu vân tay TLS",
+      "hwidActiveOnline": "Đang hoạt động trên Xray",
+      "hwidLiveNetsWarning": "Mạng Xray đang hoạt động ({count}): {nets} không khớp với thiết bị nào trong danh sách."
     },
     "groups": {
       "name": "Tên",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>Linux</b>\n1. Cài <b>Hiddify</b> (AppImage) hoặc <b>Nekoray</b>.\n2. Mở trang link đăng ký trong bot này và sao chép URL của bạn.\n3. Trong ứng dụng, thêm một đăng ký và dán URL vào.\n4. Cập nhật đăng ký, chọn máy chủ rồi kết nối.",
       "hwidSummary": "🔐 Giới hạn HWID: {{ .Limit }} · Thiết bị đã đăng ký: {{ .Count }}\n\n",
       "hwidEstimated": "ước tính",
-      "subLeakDetected": "Nghi ngờ chia sẻ đăng ký: {{ .Count }} địa chỉ khác nhau (giới hạn {{ .Limit }}) trong {{ .Hours }} giờ"
+      "subLeakDetected": "Nghi ngờ chia sẻ đăng ký: {{ .Count }} địa chỉ khác nhau (giới hạn {{ .Limit }}) trong {{ .Hours }} giờ",
+      "hwidConfidenceLow": "thấp",
+      "hwidConfidenceMedium": "trung bình",
+      "hwidConfidenceHigh": "cao",
+      "hwidLiveNetsHint": "Mạng Xray đang hoạt động: {{ .Count }} (chưa khớp: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ Đóng Bàn Phím",

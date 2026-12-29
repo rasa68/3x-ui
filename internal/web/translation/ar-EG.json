@@ -1238,7 +1238,18 @@
       "fieldGroup": "المجموعة",
       "changes": "التغييرات",
       "hwidEstimated": "تقديري (بدون HWID)",
-      "blockEstimatedHwidConfirm": "هذا الجهاز لم يرسل HWID. الحظر يرفض كل طلب اشتراك بدون HWID من نفس التطبيق والطراز والنظام على هذا الاشتراك."
+      "blockEstimatedHwidConfirm": "هذا الجهاز لم يرسل HWID. الحظر يرفض كل طلب اشتراك بدون HWID من نفس التطبيق والطراز والنظام على هذا الاشتراك.",
+      "hwidConfidenceLow": "ثقة منخفضة",
+      "hwidConfidenceMedium": "ثقة متوسطة",
+      "hwidConfidenceHigh": "ثقة عالية",
+      "hwidNetwork": "الشبكة",
+      "hwidFormat": "التنسيق",
+      "hwidLanguage": "اللغة",
+      "hwidSeenCount": "المرات",
+      "hwidNetChanges": "تغييرات الشبكة",
+      "hwidTlsFingerprint": "بصمة TLS",
+      "hwidActiveOnline": "نشط في Xray",
+      "hwidLiveNetsWarning": "شبكات Xray النشطة ({count}): {nets} غير مطابقة لأي جهاز مسجل."
     },
     "groups": {
       "name": "الاسم",
@@ -3144,7 +3155,11 @@
       "guideLinux": "🐧 <b>لينكس</b>\n1. ثبّت <b>Hiddify</b> (AppImage) أو <b>Nekoray</b>.\n2. افتح صفحة روابط الاشتراك في هذا البوت وانسخ رابط اشتراكك.\n3. في التطبيق أضف اشتراكًا والصق الرابط.\n4. حدّث الاشتراك واختر خادمًا ثم اتصل.",
       "hwidSummary": "🔐 حد HWID: {{ .Limit }} · الأجهزة المسجلة: {{ .Count }}\n\n",
       "hwidEstimated": "تقديري",
-      "subLeakDetected": "اشتباه في مشاركة الاشتراك: {{ .Count }} عنوانًا مختلفًا (الحد {{ .Limit }}) خلال {{ .Hours }} ساعة"
+      "subLeakDetected": "اشتباه في مشاركة الاشتراك: {{ .Count }} عنوانًا مختلفًا (الحد {{ .Limit }}) خلال {{ .Hours }} ساعة",
+      "hwidConfidenceLow": "منخفضة",
+      "hwidConfidenceMedium": "متوسطة",
+      "hwidConfidenceHigh": "عالية",
+      "hwidLiveNetsHint": "شبكات Xray النشطة: {{ .Count }} (غير مطابقة: {{ .Nets }})\n"
     },
     "buttons": {
       "closeKeyboard": "❌ اقفل الكيبورد",

@@ -22,7 +22,7 @@ func assertClientHwidSchema(t *testing.T, db *gorm.DB) {
 	if !db.Migrator().HasTable(&model.ClientHwid{}) {
 		t.Fatalf("client_hwids table missing")
 	}
-	for _, col := range []string{"sub_id", "hwid_hash", "blocked", "first_seen", "last_seen", "user_agent", "device_os", "os_version", "device_model"} {
+	for _, col := range []string{"sub_id", "hwid_hash", "blocked", "first_seen", "last_seen", "user_agent", "device_os", "os_version", "device_model", "client_app", "last_net_prefix", "accept_lang", "sub_format", "tls_fp", "confidence", "seen_count", "net_changes", "estimated"} {
 		if !db.Migrator().HasColumn(&model.ClientHwid{}, col) {
 			t.Fatalf("client_hwids.%s missing", col)
 		}

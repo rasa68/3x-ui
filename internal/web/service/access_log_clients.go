@@ -163,6 +163,7 @@ func (s *InboundService) RefreshLocalClientInbounds(process *xray.Process, onlin
 	obs, enabled := clientInboundTailer.poll()
 	if !enabled {
 		process.ClearLocalClientInbounds()
+		process.SetLocalOnlineIPs(onlineIPs)
 		return
 	}
 	process.RefreshLocalClientInbounds(obs, onlineIPs, time.Now().UnixMilli(), onlineGracePeriodMs)
