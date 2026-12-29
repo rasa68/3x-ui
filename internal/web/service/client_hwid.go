@@ -374,7 +374,7 @@ const (
 
 var (
 	uaBuildRe   = regexp.MustCompile(`(?i)\bbuild/[a-z0-9._\-]+`)
-	uaVersionRe = regexp.MustCompile(`(?i)(?:/|\s+)v?\d+(?:\.\d+)*(?:-[a-z0-9.]+)?(?=\s|$|[;),])`)
+	uaVersionRe = regexp.MustCompile(`(?i)(?:/|\s+)v?\d+(?:\.\d+)*(?:-[a-z0-9.]+)?(\s|$|[;),])`)
 	uaSpaceRe   = regexp.MustCompile(`\s+`)
 )
 
@@ -423,7 +423,13 @@ func normalizeUaSignature(ua string) string {
 		return ""
 	}
 	ua = uaBuildRe.ReplaceAllString(ua, "build/")
-	ua = uaVersionRe.ReplaceAllString(ua, "")
+	for {
+		next := uaVersionRe.ReplaceAllString(ua, "$1")
+		if next == ua {
+			break
+		}
+		ua = next
+	}
 	ua = uaSpaceRe.ReplaceAllString(ua, " ")
 	return strings.TrimSpace(ua)
 }
