@@ -1615,6 +1615,63 @@ func readAccessLogLine(r *bufio.Reader) (string, error) {
 	return line + string(end), nil
 }
 
+// XrayLogFilter narrows access-log entries by inbound tag and/or client email.
+// When both lists are populated, MatchMode "or" matches either; anything else
+// (including empty / "and") requires both.
+type XrayLogFilter struct {
+	Inbounds  []string
+	Emails    []string
+	MatchMode string
+}
+
+type compiledXrayLogFilter struct {
+	inbounds map[string]struct{}
+	emails   map[string]struct{}
+	matchOr  bool
+}
+
+func compileXrayLogFilter(f XrayLogFilter) compiledXrayLogFilter {
+	var out compiledXrayLogFilter
+	for _, tag := range f.Inbounds {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			if out.inbounds == nil {
+				out.inbounds = make(map[string]struct{}, len(f.Inbounds))
+			}
+			out.inbounds[tag] = struct{}{}
+		}
+	}
+	for _, email := range f.Emails {
+		if email = strings.ToLower(strings.TrimSpace(email)); email != "" {
+			if out.emails == nil {
+				out.emails = make(map[string]struct{}, len(f.Emails))
+			}
+			out.emails[email] = struct{}{}
+		}
+	}
+	out.matchOr = strings.EqualFold(strings.TrimSpace(f.MatchMode), "or")
+	return out
+}
+
+func (f compiledXrayLogFilter) matches(entry LogEntry) bool {
+	hasInbounds := len(f.inbounds) > 0
+	hasEmails := len(f.emails) > 0
+	if !hasInbounds && !hasEmails {
+		return true
+	}
+	_, inOk := f.inbounds[strings.TrimSpace(entry.Inbound)]
+	_, emailOk := f.emails[strings.ToLower(strings.TrimSpace(entry.Email))]
+	if hasInbounds && hasEmails {
+		if f.matchOr {
+			return inOk || emailOk
+		}
+		return inOk && emailOk
+	}
+	if hasInbounds {
+		return inOk
+	}
+	return emailOk
+}
+
 func (s *ServerService) GetXrayLogs(
 	count string,
 	filter string,
@@ -1623,6 +1680,19 @@ func (s *ServerService) GetXrayLogs(
 	showProxy string,
 	freedoms []string,
 	blackholes []string,
+) []LogEntry {
+	return s.GetXrayLogsFiltered(count, filter, showDirect, showBlocked, showProxy, freedoms, blackholes, XrayLogFilter{})
+}
+
+func (s *ServerService) GetXrayLogsFiltered(
+	count string,
+	filter string,
+	showDirect string,
+	showBlocked string,
+	showProxy string,
+	freedoms []string,
+	blackholes []string,
+	structured XrayLogFilter,
 ) []LogEntry {
 	const (
 		Direct = iota
@@ -1634,6 +1704,7 @@ func (s *ServerService) GetXrayLogs(
 	if err != nil || countInt < 1 || countInt > 10000 {
 		countInt = 100
 	}
+	compiled := compileXrayLogFilter(structured)
 	var entries []LogEntry
 
 	pathToAccessLog, err := xray.GetAccessLogPath()
@@ -1670,6 +1741,9 @@ func (s *ServerService) GetXrayLogs(
 		}
 
 		entry := parseAccessLogFields(line)
+		if !compiled.matches(entry) {
+			continue
+		}
 
 		if logEntryContains(line, freedoms) {
 			if showDirect == "false" {

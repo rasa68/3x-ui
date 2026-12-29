@@ -208,3 +208,125 @@ func TestReadAccessLogLine(t *testing.T) {
 		t.Errorf("after the last line: err = %v, want io.EOF", err)
 	}
 }
+
+func TestGetXrayLogsFiltered(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XUI_BIN_FOLDER", dir)
+	accessLog := filepath.Join(dir, "access.log")
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"log":{"access":"`+filepath.ToSlash(accessLog)+`"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lines := []string{
+		"2024/01/02 15:04:01.000000 from 1.2.3.1:1 accepted tcp:a.example:443 [in-1 >> direct] email: alice",
+		"2024/01/02 15:04:02.000000 from 1.2.3.2:2 accepted tcp:b.example:443 [in-10 >> direct] email: bob",
+		"2024/01/02 15:04:03.000000 from 1.2.3.3:3 accepted tcp:c.example:443 [in-2 >> blocked] email: alice",
+		"2024/01/02 15:04:04.000000 from 1.2.3.4:4 accepted tcp:d.example:443 [in-1 >> direct] email: charlie",
+		"2024/01/02 15:04:05.000000 from 1.2.3.5:5 accepted tcp:e.example:443 [in-2 >> direct] email: bob",
+		"2024/01/02 15:04:06.000000 from 1.2.3.6:6 accepted tcp:f.example:443 [in-1 >> blocked] email: Alice",
+	}
+	if err := os.WriteFile(accessLog, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	gotAddrs := func(count, filter, showDirect, showBlocked, showProxy string, f XrayLogFilter) []string {
+		entries := (&ServerService{}).GetXrayLogsFiltered(count, filter, showDirect, showBlocked, showProxy, []string{"direct"}, []string{"blocked"}, f)
+		out := make([]string, len(entries))
+		for i, e := range entries {
+			out[i] = e.FromAddress
+		}
+		return out
+	}
+
+	tests := []struct {
+		name        string
+		count       string
+		filter      string
+		showDirect  string
+		showBlocked string
+		showProxy   string
+		structured  XrayLogFilter
+		want        []string
+	}{
+		{
+			name:        "empty structured filter returns all",
+			count:       "20",
+			showDirect:  "true",
+			showBlocked: "true",
+			showProxy:   "true",
+			want:        []string{"1.2.3.1:1", "1.2.3.2:2", "1.2.3.3:3", "1.2.3.4:4", "1.2.3.5:5", "1.2.3.6:6"},
+		},
+		{
+			name:        "single inbound matches exact tag only",
+			count:       "20",
+			showDirect:  "true",
+			showBlocked: "true",
+			showProxy:   "true",
+			structured:  XrayLogFilter{Inbounds: []string{" in-1 ", ""}},
+			want:        []string{"1.2.3.1:1", "1.2.3.4:4", "1.2.3.6:6"},
+		},
+		{
+			name:        "multiple inbounds",
+			count:       "20",
+			showDirect:  "true",
+			showBlocked: "true",
+			showProxy:   "true",
+			structured:  XrayLogFilter{Inbounds: []string{"in-10", "in-2"}},
+			want:        []string{"1.2.3.2:2", "1.2.3.3:3", "1.2.3.5:5"},
+		},
+		{
+			name:        "client email matches case-insensitively",
+			count:       "20",
+			showDirect:  "true",
+			showBlocked: "true",
+			showProxy:   "true",
+			structured:  XrayLogFilter{Emails: []string{"  ALICE "}, MatchMode: "or"},
+			want:        []string{"1.2.3.1:1", "1.2.3.3:3", "1.2.3.6:6"},
+		},
+		{
+			name:        "both inbound and client with default AND",
+			count:       "20",
+			showDirect:  "true",
+			showBlocked: "true",
+			showProxy:   "true",
+			structured:  XrayLogFilter{Inbounds: []string{"in-1"}, Emails: []string{"alice"}},
+			want:        []string{"1.2.3.1:1", "1.2.3.6:6"},
+		},
+		{
+			name:        "both inbound and client with explicit OR",
+			count:       "20",
+			showDirect:  "true",
+			showBlocked: "true",
+			showProxy:   "true",
+			structured:  XrayLogFilter{Inbounds: []string{"in-10"}, Emails: []string{"alice"}, MatchMode: "OR"},
+			want:        []string{"1.2.3.1:1", "1.2.3.2:2", "1.2.3.3:3", "1.2.3.6:6"},
+		},
+		{
+			name:        "combined with text filter and event flags",
+			count:       "20",
+			filter:      "example:443",
+			showDirect:  "true",
+			showBlocked: "false",
+			showProxy:   "true",
+			structured:  XrayLogFilter{Inbounds: []string{"in-1"}, Emails: []string{"alice"}, MatchMode: "and"},
+			want:        []string{"1.2.3.1:1"},
+		},
+		{
+			name:        "count limit applies after structured filtering",
+			count:       "1",
+			showDirect:  "true",
+			showBlocked: "true",
+			showProxy:   "true",
+			structured:  XrayLogFilter{Inbounds: []string{"in-10"}, Emails: []string{"charlie"}, MatchMode: "or"},
+			want:        []string{"1.2.3.4:4"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := gotAddrs(tt.count, tt.filter, tt.showDirect, tt.showBlocked, tt.showProxy, tt.structured)
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

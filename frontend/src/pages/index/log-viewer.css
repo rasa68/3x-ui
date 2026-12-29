@@ -13,8 +13,18 @@
   flex: 1 1 160px;
 }
 
+.log-toolbar .inbound-filter-item,
+.log-toolbar .client-filter-item {
+  flex: 1 1 180px;
+  min-width: 150px;
+}
+
+.log-toolbar .match-mode-item {
+  flex: 0 0 auto;
+}
+
 .log-toolbar .download-item {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .log-container {

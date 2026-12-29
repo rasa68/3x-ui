@@ -560,7 +560,7 @@ func (a *ServerController) getLogs(c *gin.Context) {
 // getXrayLogs retrieves Xray logs with filtering options for direct, blocked, and proxy traffic.
 func (a *ServerController) getXrayLogs(c *gin.Context) {
 	freedoms, blackholes := a.serverService.GetDefaultLogOutboundTags()
-	logs := a.serverService.GetXrayLogs(
+	logs := a.serverService.GetXrayLogsFiltered(
 		c.Param("count"),
 		c.PostForm("filter"),
 		c.PostForm("showDirect"),
@@ -568,6 +568,11 @@ func (a *ServerController) getXrayLogs(c *gin.Context) {
 		c.PostForm("showProxy"),
 		freedoms,
 		blackholes,
+		service.XrayLogFilter{
+			Inbounds:  c.PostFormArray("inbounds"),
+			Emails:    c.PostFormArray("emails"),
+			MatchMode: c.PostForm("matchMode"),
+		},
 	)
 	jsonObj(c, logs, nil)
 }

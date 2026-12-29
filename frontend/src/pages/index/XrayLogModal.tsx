@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useId } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import { Button, Checkbox, Form, Input, InputNumber, Modal, Select, Tag } from 'antd';
 import { DownloadOutlined, SyncOutlined } from '@ant-design/icons';
 
+import { selectTagRender } from '@/components/form';
+import { keys } from '@/api/queryKeys';
+import { useClientOptions } from '@/api/queries/useClientOptions';
+import { InboundOptionsSchema, type InboundOption } from '@/schemas/client';
 import { HttpUtil, FileManager, IntlUtil, PromiseUtil } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
+import { parseMsg } from '@/utils/zodValidate';
 import { useDatepicker } from '@/hooks/useDatepicker';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import './log-viewer.css';
@@ -64,6 +70,22 @@ const AUTO_UPDATE_INTERVAL = 5000;
 const CUSTOM_ROWS = 'custom';
 const MAX_CUSTOM_ROWS = 1_000_000;
 
+type MatchMode = 'and' | 'or';
+
+async function fetchInboundOptions(): Promise<InboundOption[]> {
+  const msg = await HttpUtil.get('/panel/api/inbounds/options', undefined, { silent: true });
+  if (!msg?.success) return [];
+  const validated = parseMsg(msg, InboundOptionsSchema, 'inbounds/options');
+  return Array.isArray(validated.obj) ? validated.obj : [];
+}
+
+function inboundOptionLabel(ib: InboundOption): string {
+  const tag = (ib.tag || '').trim();
+  const remark = (ib.remark || '').trim();
+  if (remark && remark !== tag) return `${remark} (${tag})`;
+  return tag;
+}
+
 export default function XrayLogModal({ open, onClose }: XrayLogModalProps) {
   const { t } = useTranslation();
   const uid = useId();
@@ -74,6 +96,11 @@ export default function XrayLogModal({ open, onClose }: XrayLogModalProps) {
   const [customRows, setCustomRows] = useState(2000);
   const rows = rowsChoice === CUSTOM_ROWS ? String(customRows) : rowsChoice;
   const [filter, setFilter] = useState('');
+  const [selectedInbounds, setSelectedInbounds] = useState<string[]>([]);
+  const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
+  const [matchMode, setMatchMode] = useState<MatchMode>('and');
+  const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
+  const [clientSearch, setClientSearch] = useState('');
   const [showDirect, setShowDirect] = useState(true);
   const [showBlocked, setShowBlocked] = useState(true);
   const [showProxy, setShowProxy] = useState(true);
@@ -81,17 +108,63 @@ export default function XrayLogModal({ open, onClose }: XrayLogModalProps) {
   const [loading, setLoading] = useState(false);
   const [logs, setLogs] = useState<XrayLogEntry[]>([]);
 
+  const inboundOptionsQuery = useQuery({
+    queryKey: keys.inbounds.options(),
+    queryFn: fetchInboundOptions,
+    enabled: open,
+    staleTime: 30_000,
+  });
+
+  const inboundOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { value: string; label: string }[] = [];
+    for (const ib of inboundOptionsQuery.data ?? []) {
+      const tag = (ib.tag || '').trim();
+      if (!tag || seen.has(tag)) continue;
+      seen.add(tag);
+      out.push({ value: tag, label: inboundOptionLabel(ib) });
+    }
+    return out.sort((a, b) => a.label.localeCompare(b.label));
+  }, [inboundOptionsQuery.data]);
+
+  const clientSuggestionsQuery = useClientOptions(open && clientDropdownOpen ? clientSearch : null);
+
+  const clientOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { value: string; label: string }[] = [];
+    for (const email of [...(clientSuggestionsQuery.data ?? []), ...selectedEmails]) {
+      const trimmed = email.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      out.push({ value: trimmed, label: trimmed });
+    }
+    return out;
+  }, [clientSuggestionsQuery.data, selectedEmails]);
+
   const orderedLogs = useMemo(() => [...logs].reverse(), [logs]);
 
   const loadLogs = useCallback(async (): Promise<XrayLogEntry[] | null> => {
-    const msg = await HttpUtil.post<XrayLogEntry[]>(`/panel/api/server/xraylogs/${rows}`, {
+    const payload: Record<string, unknown> = {
       filter,
       showDirect,
       showBlocked,
       showProxy,
-    });
+      matchMode,
+    };
+    if (selectedInbounds.length > 0) payload.inbounds = selectedInbounds;
+    if (selectedEmails.length > 0) payload.emails = selectedEmails;
+    const msg = await HttpUtil.post<XrayLogEntry[]>(`/panel/api/server/xraylogs/${rows}`, payload);
     return msg?.success ? msg.obj || [] : null;
-  }, [rows, filter, showDirect, showBlocked, showProxy]);
+  }, [
+    rows,
+    filter,
+    showDirect,
+    showBlocked,
+    showProxy,
+    selectedInbounds,
+    selectedEmails,
+    matchMode,
+  ]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -112,7 +185,7 @@ export default function XrayLogModal({ open, onClose }: XrayLogModalProps) {
   // The spinner is raised during render so the fetch effect stays side-effect
   // free until its response lands.
   const refreshKey = open
-    ? `${rows}\u0000${showDirect}\u0000${showBlocked}\u0000${showProxy}`
+    ? `${rows}\u0000${showDirect}\u0000${showBlocked}\u0000${showProxy}\u0000${matchMode}\u0000${selectedInbounds.join('\u0001')}\u0000${selectedEmails.join('\u0001')}`
     : null;
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
   if (refreshKey !== loadingKey) {
@@ -242,6 +315,59 @@ export default function XrayLogModal({ open, onClose }: XrayLogModalProps) {
             onKeyUp={(e) => {
               if (e.key === 'Enter') refresh();
             }}
+          />
+        </Form.Item>
+        <Form.Item className="inbound-filter-item">
+          <Select
+            mode="multiple"
+            size="small"
+            allowClear
+            showSearch
+            style={{ width: '100%' }}
+            placeholder={t('pages.index.accessLogInbounds')}
+            aria-label={t('pages.index.accessLogInbounds')}
+            loading={inboundOptionsQuery.isFetching}
+            value={selectedInbounds}
+            onChange={setSelectedInbounds}
+            options={inboundOptions}
+            optionFilterProp="label"
+            tagRender={selectTagRender}
+          />
+        </Form.Item>
+        <Form.Item className="match-mode-item">
+          <Select<MatchMode>
+            size="small"
+            style={{ minWidth: 70 }}
+            value={matchMode}
+            onChange={setMatchMode}
+            aria-label={t('pages.index.accessLogMatch')}
+            title={t('pages.index.accessLogMatch')}
+            options={[
+              { value: 'and', label: t('pages.index.accessLogMatchAnd') },
+              { value: 'or', label: t('pages.index.accessLogMatchOr') },
+            ]}
+          />
+        </Form.Item>
+        <Form.Item className="client-filter-item">
+          <Select
+            mode="tags"
+            size="small"
+            allowClear
+            showSearch
+            style={{ width: '100%' }}
+            placeholder={t('pages.index.accessLogClients')}
+            aria-label={t('pages.index.accessLogClients')}
+            loading={clientSuggestionsQuery.isFetching}
+            value={selectedEmails}
+            onChange={(next) => setSelectedEmails(next.map((v) => v.trim()).filter(Boolean))}
+            onSearch={setClientSearch}
+            onOpenChange={(isOpen) => {
+              setClientDropdownOpen(isOpen);
+              if (!isOpen) setClientSearch('');
+            }}
+            options={clientOptions}
+            filterOption={false}
+            tagRender={selectTagRender}
           />
         </Form.Item>
         <Form.Item>

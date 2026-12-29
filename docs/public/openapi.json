@@ -12580,7 +12580,39 @@
                   "showProxy": {
                     "type": "string",
                     "description": "\"true\" to include proxy traffic lines."
+                  },
+                  "inbounds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Repeat the field to filter by exact inbound tags."
+                  },
+                  "emails": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Repeat the field to filter by client emails (case-insensitive)."
+                  },
+                  "matchMode": {
+                    "type": "string",
+                    "enum": [
+                      "and",
+                      "or"
+                    ],
+                    "description": "How inbound and client filters combine when both are set (\"and\" by default)."
                   }
+                }
+              },
+              "encoding": {
+                "inbounds": {
+                  "style": "form",
+                  "explode": true
+                },
+                "emails": {
+                  "style": "form",
+                  "explode": true
                 }
               }
             }
