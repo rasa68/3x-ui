@@ -13,6 +13,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/clientip"
 
 	"gorm.io/gorm"
 )
@@ -94,6 +95,16 @@ func shortHwidFingerprint(hash string) string {
 		return hash
 	}
 	return hash[:hwidFingerprintLength]
+}
+
+// shortEstimatedFingerprint includes both the kind half and the start of the
+// network/variant half so distinct estimated rows of the same app never render
+// with an identical fingerprint label.
+func shortEstimatedFingerprint(hash string) string {
+	if len(hash) >= estimatedHashHalfChars+6 {
+		return hash[:8] + "-" + hash[estimatedHashHalfChars:estimatedHashHalfChars+6]
+	}
+	return shortHwidFingerprint(hash)
 }
 
 func trimHwidMeta(s string) string {
@@ -279,7 +290,9 @@ func (s *ClientService) EnforceHwidForSubID(subID string, req HwidRequest) (Hwid
 func buildRealHwidUpdates(existing model.ClientHwid, req HwidRequest, netPrefix string, now int64) map[string]any {
 	seen := max(existing.SeenCount, 1) + 1
 	netChanges := existing.NetChanges
-	if netPrefix != "" && existing.LastNetPrefix != "" && existing.LastNetPrefix != netPrefix {
+	existingIsCF := clientip.IsCloudflarePrefix(existing.LastNetPrefix)
+	newIsCF := clientip.IsCloudflarePrefix(netPrefix)
+	if netPrefix != "" && existing.LastNetPrefix != "" && existing.LastNetPrefix != netPrefix && !existingIsCF && !newIsCF {
 		netChanges++
 	}
 	updates := map[string]any{
@@ -303,6 +316,9 @@ func buildRealHwidUpdates(existing model.ClientHwid, req HwidRequest, netPrefix 
 	}
 	if req.TlsFingerprint != "" {
 		updates["tls_fp"] = req.TlsFingerprint
+	} else if existingIsCF && existing.TlsFingerprint != "" {
+		// Drop a stale Cloudflare-edge TLS fingerprint once the request arrives cleanly.
+		updates["tls_fp"] = ""
 	}
 	return updates
 }
@@ -614,7 +630,9 @@ func scoreEstimatedMatch(row model.ClientHwid, req HwidRequest, hash, netPrefix 
 	if row.SubFormat != "" && req.SubFormat != "" && !strings.EqualFold(row.SubFormat, req.SubFormat) {
 		return -1
 	}
-	if row.TlsFingerprint != "" && req.TlsFingerprint != "" && !strings.EqualFold(row.TlsFingerprint, req.TlsFingerprint) {
+	rowIsCF := clientip.IsCloudflarePrefix(row.LastNetPrefix)
+	netIsCF := clientip.IsCloudflarePrefix(netPrefix)
+	if !rowIsCF && row.TlsFingerprint != "" && req.TlsFingerprint != "" && !strings.EqualFold(row.TlsFingerprint, req.TlsFingerprint) {
 		return -1
 	}
 	rLang := primaryLangTag(row.AcceptLang)
@@ -630,10 +648,11 @@ func scoreEstimatedMatch(row model.ClientHwid, req HwidRequest, hash, netPrefix 
 		}
 	}
 
-	// Keep concurrent requests from different /24 or /64 networks separated.
+	// Keep concurrent requests from different /24 or /64 networks separated,
+	// unless either side is a rotating Cloudflare CDN edge prefix.
 	rowNetDiffers := (row.LastNetPrefix != "" && netPrefix != "" && row.LastNetPrefix != netPrefix) ||
 		(row.LastNetPrefix == "" && netPrefix != "" && row.HwidHash != hash)
-	if rowNetDiffers && now-row.LastSeen < estimatedMigrateAfter {
+	if rowNetDiffers && !rowIsCF && !netIsCF && now-row.LastSeen < estimatedMigrateAfter {
 		return -1
 	}
 
@@ -677,10 +696,13 @@ func buildEstimatedMeta(existing *model.ClientHwid, req HwidRequest, netPrefix, 
 	seen := 1
 	netChanges := 0
 	effectiveReq := req
+	existingIsCF := existing != nil && clientip.IsCloudflarePrefix(existing.LastNetPrefix)
+	newIsCF := clientip.IsCloudflarePrefix(netPrefix)
+	clearStaleTlsFP := false
 	if existing != nil {
 		seen = max(existing.SeenCount, 1) + 1
 		netChanges = existing.NetChanges
-		if netPrefix != "" && existing.LastNetPrefix != "" && existing.LastNetPrefix != netPrefix {
+		if netPrefix != "" && existing.LastNetPrefix != "" && existing.LastNetPrefix != netPrefix && !existingIsCF && !newIsCF {
 			netChanges++
 		}
 		if effectiveReq.AcceptLang == "" {
@@ -690,7 +712,11 @@ func buildEstimatedMeta(existing *model.ClientHwid, req HwidRequest, netPrefix, 
 			effectiveReq.SubFormat = existing.SubFormat
 		}
 		if effectiveReq.TlsFingerprint == "" {
-			effectiveReq.TlsFingerprint = existing.TlsFingerprint
+			if existingIsCF {
+				clearStaleTlsFP = existing.TlsFingerprint != ""
+			} else {
+				effectiveReq.TlsFingerprint = existing.TlsFingerprint
+			}
 		}
 		if effectiveReq.OsVersion == "" {
 			effectiveReq.OsVersion = existing.OsVersion
@@ -722,6 +748,8 @@ func buildEstimatedMeta(existing *model.ClientHwid, req HwidRequest, netPrefix, 
 	}
 	if effectiveReq.TlsFingerprint != "" {
 		meta["tls_fp"] = effectiveReq.TlsFingerprint
+	} else if clearStaleTlsFP {
+		meta["tls_fp"] = ""
 	}
 	if hash != "" {
 		meta["hwid_hash"] = hash
@@ -1021,6 +1049,10 @@ func (s *ClientService) ListClientHwids(email string) ([]ClientHwidInfo, error) 
 				}
 			}
 		}
+		fp := shortHwidFingerprint(r.HwidHash)
+		if r.Estimated {
+			fp = shortEstimatedFingerprint(r.HwidHash)
+		}
 		out = append(out, ClientHwidInfo{
 			Id:              r.Id,
 			Blocked:         r.Blocked,
@@ -1040,7 +1072,7 @@ func (s *ClientService) ListClientHwids(email string) ([]ClientHwidInfo, error) 
 			NetChanges:      r.NetChanges,
 			ActiveOnNetwork: activeOnNet,
 			Estimated:       r.Estimated,
-			Fingerprint:     shortHwidFingerprint(r.HwidHash),
+			Fingerprint:     fp,
 		})
 	}
 	if len(out) > 0 && len(liveNets) > 0 {

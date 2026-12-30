@@ -725,3 +725,61 @@ func TestEstimatedBlockDistinguishesOsMajorAndPreservesLegacyBan(t *testing.T) {
 		t.Fatalf("legacy ban without osVersion must still block: %+v %v", res, err)
 	}
 }
+
+func TestEstimatedHwidCloudflareEdgesMergeAndDistinctFingerprints(t *testing.T) {
+	initClientHwidTestDB(t)
+	svc := &ClientService{}
+	rec := seedHwidClient(t, 0)
+
+	// Stale Cloudflare edge row with Cloudflare's own TLS fingerprint.
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, HwidRequest{
+		ClientApp:      "v2rayNG 2.4.9",
+		ClientIP:       "172.71.172.5",
+		SubFormat:      "raw",
+		TlsFingerprint: "t13d1311h2_a44d0ee8b3cc_17092d7dcb97",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Immediate second refresh via another CF edge prefix stays one row (not split).
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, HwidRequest{
+		ClientApp: "v2rayNG 2.4.9",
+		ClientIP:  "104.23.239.9",
+		SubFormat: "raw",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Next request arrives with the resolved real IP: migrates cleanly, clears stale CF TLS FP, and does not count as a network change.
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, HwidRequest{
+		ClientApp: "v2rayNG 2.4.9",
+		ClientIP:  "78.39.14.22",
+		SubFormat: "raw",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := svc.ListClientHwids(rec.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 {
+		t.Fatalf("Cloudflare edge rotations must stay 1 row, got %d: %+v", len(list), list)
+	}
+	if list[0].LastNetPrefix != "78.39.14.0/24" || list[0].TlsFingerprint != "" || list[0].NetChanges != 0 || list[0].SeenCount != 3 {
+		t.Fatalf("unexpected migrated row after Cloudflare transition: %+v", list[0])
+	}
+
+	// Distinct estimated rows of the same kind must show distinct short fingerprints (kind8-net6).
+	if _, err := svc.EnforceHwidForSubID(rec.SubID, HwidRequest{
+		ClientApp: "v2rayNG 2.4.9",
+		ClientIP:  "91.100.200.5",
+		SubFormat: "raw",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	list, err = svc.ListClientHwids(rec.Email)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("expected 2 distinct non-CF concurrent rows, err=%v list=%+v", err, list)
+	}
+	if list[0].Fingerprint == list[1].Fingerprint || len(list[0].Fingerprint) != 15 {
+		t.Fatalf("estimated fingerprints must include net suffix and differ: %q vs %q", list[0].Fingerprint, list[1].Fingerprint)
+	}
+}

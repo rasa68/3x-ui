@@ -144,5 +144,16 @@ func TestHwidRequestFromContext(t *testing.T) {
 		if gotT.ClientIP != "203.0.113.9" || gotT.TlsFingerprint != "t13d1516h2_real12345678_abcdef123456" {
 			t.Errorf("trusted proxy ignored headers: %+v", gotT)
 		}
+
+		// Cloudflare directly to panel (default trustedProxyCIDRs = loopback only).
+		cfDirect := newHwidTestContext("/sub/x", map[string]string{
+			"CF-Connecting-IP": "78.39.14.22",
+			"X-Forwarded-For":  "78.39.14.22",
+		})
+		cfDirect.Request.RemoteAddr = "172.71.172.5:44300"
+		gotCF := hwidRequestFromContextWithOptions(cfDirect, "raw", "127.0.0.1/32,::1/128")
+		if gotCF.ClientIP != "78.39.14.22" || gotCF.TlsFingerprint != "" {
+			t.Errorf("Cloudflare request failed to extract real IP or kept edge TLS FP: %+v", gotCF)
+		}
 	})
 }

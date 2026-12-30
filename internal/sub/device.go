@@ -155,24 +155,23 @@ func parsePrimaryAcceptLang(raw string) string {
 	return res
 }
 
-func resolveHwidClientIP(c *gin.Context, trustedProxyCIDRs string) string {
+func resolveHwidClientContext(c *gin.Context, trustedProxyCIDRs string) (clientIP string, viaProxy bool) {
 	if c.Request == nil || strings.TrimSpace(c.Request.RemoteAddr) == "" {
-		return ""
+		return "", false
 	}
-	xReal := c.GetHeader("X-Real-IP")
-	xFwd := c.GetHeader("X-Forwarded-For")
-	if trustedProxyCIDRs != "" && xReal == "" && xFwd == "" {
-		if cfIP := strings.TrimSpace(c.GetHeader("CF-Connecting-IP")); cfIP != "" && remoteAddrInCIDRs(c.Request.RemoteAddr, trustedProxyCIDRs) {
-			if parsed, ok := clientip.Parse(cfIP); ok {
-				return parsed.String()
-			}
-		}
-	}
-	resolved := clientip.Resolve(c.Request.RemoteAddr, xReal, xFwd, trustedProxyCIDRs)
-	if resolved == "unknown" {
-		return ""
-	}
-	return resolved
+	ip, proxy, _ := clientip.ResolveThroughProxies(
+		c.Request.RemoteAddr,
+		c.GetHeader("X-Real-IP"),
+		c.GetHeader("X-Forwarded-For"),
+		c.GetHeader("CF-Connecting-IP"),
+		trustedProxyCIDRs,
+	)
+	return ip, proxy
+}
+
+func resolveHwidClientIP(c *gin.Context, trustedProxyCIDRs string) string {
+	ip, _ := resolveHwidClientContext(c, trustedProxyCIDRs)
+	return ip
 }
 
 func sanitizeTlsFingerprint(raw string) string {
@@ -197,13 +196,13 @@ func resolveHwidTlsFingerprint(c *gin.Context, trustedProxyCIDRs string) string 
 	if c.Request == nil {
 		return ""
 	}
-	if fp := network.TlsFingerprintFromContext(c.Request.Context()); fp != "" {
-		return sanitizeTlsFingerprint(fp)
-	}
-	if trustedProxyCIDRs != "" && remoteAddrInCIDRs(c.Request.RemoteAddr, trustedProxyCIDRs) {
+	_, viaProxy := resolveHwidClientContext(c, trustedProxyCIDRs)
+	if viaProxy {
+		// Never record a reverse proxy or CDN edge's own TLS handshake as the
+		// client's fingerprint; only accept an explicit forwarded header.
 		return sanitizeTlsFingerprint(firstHeader(c, tlsFPHeaders))
 	}
-	return ""
+	return sanitizeTlsFingerprint(network.TlsFingerprintFromContext(c.Request.Context()))
 }
 
 func firstNonEmpty(vals ...string) string {
