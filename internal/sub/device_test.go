@@ -136,6 +136,7 @@ func TestHwidRequestFromContext(t *testing.T) {
 		}
 
 		trusted := newHwidTestContext("/sub/x", map[string]string{
+			"X-Forwarded-For":  "203.0.113.9, 172.64.223.8",
 			"CF-Connecting-IP": "203.0.113.9",
 			"CF-JA4":           "t13d1516h2_real12345678_abcdef123456",
 		})
