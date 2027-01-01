@@ -4089,6 +4089,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "dialMode": {
+        "maxLength": 256,
+        "type": "string"
+      },
       "echConfigList": {
         "type": "string"
       },
@@ -4233,6 +4237,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "alpn",
       "cipherSuites",
       "createdAt",
+      "dialMode",
       "echConfigList",
       "excludeFromSubTypes",
       "finalMask",
@@ -4279,6 +4284,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "array"
       },
       "cipherSuites": {
+        "type": "string"
+      },
+      "dialMode": {
+        "maxLength": 256,
         "type": "string"
       },
       "echConfigList": {
@@ -4422,6 +4431,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "allowInsecure",
       "alpn",
       "cipherSuites",
+      "dialMode",
       "echConfigList",
       "excludeFromSubTypes",
       "finalMask",

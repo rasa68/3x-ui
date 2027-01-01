@@ -4115,6 +4115,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "dialMode": {
+            "maxLength": 256,
+            "type": "string"
+          },
           "echConfigList": {
             "type": "string"
           },
@@ -4259,6 +4263,7 @@
           "alpn",
           "cipherSuites",
           "createdAt",
+          "dialMode",
           "echConfigList",
           "excludeFromSubTypes",
           "finalMask",
@@ -4305,6 +4310,10 @@
             "type": "array"
           },
           "cipherSuites": {
+            "type": "string"
+          },
+          "dialMode": {
+            "maxLength": 256,
             "type": "string"
           },
           "echConfigList": {
@@ -4448,6 +4457,7 @@
           "allowInsecure",
           "alpn",
           "cipherSuites",
+          "dialMode",
           "echConfigList",
           "excludeFromSubTypes",
           "finalMask",
@@ -19720,6 +19730,7 @@
                         ""
                       ],
                       "cipherSuites": "",
+                      "dialMode": "",
                       "echConfigList": "",
                       "excludeFromSubTypes": [
                         ""
@@ -19815,6 +19826,7 @@
                       ],
                       "cipherSuites": "",
                       "createdAt": 0,
+                      "dialMode": "",
                       "echConfigList": "",
                       "excludeFromSubTypes": [
                         ""
@@ -19912,6 +19924,7 @@
                       ""
                     ],
                     "cipherSuites": "",
+                    "dialMode": "",
                     "echConfigList": "",
                     "excludeFromSubTypes": [
                       ""
@@ -20015,6 +20028,7 @@
                         ""
                       ],
                       "cipherSuites": "",
+                      "dialMode": "",
                       "echConfigList": "",
                       "excludeFromSubTypes": [
                         ""
@@ -20172,6 +20186,7 @@
                       ],
                       "cipherSuites": "",
                       "createdAt": 0,
+                      "dialMode": "",
                       "echConfigList": "",
                       "excludeFromSubTypes": [
                         ""
@@ -20299,6 +20314,7 @@
                       ],
                       "cipherSuites": "",
                       "createdAt": 0,
+                      "dialMode": "",
                       "echConfigList": "",
                       "excludeFromSubTypes": [
                         ""
@@ -20556,6 +20572,7 @@
                       ],
                       "cipherSuites": "",
                       "createdAt": 0,
+                      "dialMode": "",
                       "echConfigList": "",
                       "excludeFromSubTypes": [
                         ""

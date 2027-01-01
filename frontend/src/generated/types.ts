@@ -964,6 +964,7 @@ export interface Host {
   alpn: string[];
   cipherSuites: string;
   createdAt: number;
+  dialMode: string;
   echConfigList: string;
   excludeFromSubTypes: string[];
   finalMask: string;
@@ -1003,6 +1004,7 @@ export interface HostGroup {
   allowInsecure: boolean;
   alpn: string[];
   cipherSuites: string;
+  dialMode: string;
   echConfigList: string;
   excludeFromSubTypes: string[];
   finalMask: string;

@@ -1141,6 +1141,7 @@ export const EXAMPLES: Record<string, unknown> = {
     ],
     "cipherSuites": "",
     "createdAt": 0,
+    "dialMode": "",
     "echConfigList": "",
     "excludeFromSubTypes": [
       ""
@@ -1191,6 +1192,7 @@ export const EXAMPLES: Record<string, unknown> = {
       ""
     ],
     "cipherSuites": "",
+    "dialMode": "",
     "echConfigList": "",
     "excludeFromSubTypes": [
       ""

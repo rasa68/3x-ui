@@ -37,8 +37,12 @@ func TestHostDialModeRawAndStreamOverrides(t *testing.T) {
 		[]ShareEndpoint{shareEp},
 		map[string]string{"type": "tcp"},
 		"tls",
-		func(e ShareEndpoint) string { return "vless://11111111-1111-1111-1111-111111111111@" + joinHostPort(e.Address, e.Port) },
-		func(e ShareEndpoint) string { return e.Remark },
+		func(e ShareEndpoint) string {
+			return "vless://11111111-1111-1111-1111-111111111111@" + joinHostPort(e.Address, e.Port)
+		},
+		func(e ShareEndpoint) string {
+			return e.Remark
+		},
 	)
 	parsed, err := url.Parse(link)
 	if err != nil {
@@ -59,8 +63,12 @@ func TestHostDialModeRawAndStreamOverrides(t *testing.T) {
 		[]ShareEndpoint{externalProxyToEndpoint(emptyEp)},
 		map[string]string{"type": "tcp"},
 		"tls",
-		func(e ShareEndpoint) string { return "vless://11111111-1111-1111-1111-111111111111@" + joinHostPort(e.Address, e.Port) },
-		func(e ShareEndpoint) string { return "plain" },
+		func(e ShareEndpoint) string {
+			return "vless://11111111-1111-1111-1111-111111111111@" + joinHostPort(e.Address, e.Port)
+		},
+		func(e ShareEndpoint) string {
+			return "plain"
+		},
 	)
 	if strings.Contains(plainLink, "dialMode") {
 		t.Fatalf("empty dialMode leaked into link: %q", plainLink)
