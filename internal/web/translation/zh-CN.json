@@ -2928,7 +2928,8 @@
         "tags": "标签",
         "nodeGuids": "节点",
         "excludeFromSubTypes": "从格式中排除",
-        "inheritAddress": "继承地址"
+        "inheritAddress": "继承地址",
+        "dialMode": "dialMode"
       },
       "hints": {
         "address": "留空则继承入站自身的地址。",
@@ -2940,7 +2941,8 @@
         "vlessRoute": "嵌入 UUID 的单个 VLESS 路由值（0-65535），例如 443。留空表示不路由。",
         "mihomoX25519": "仅 Mihomo：REALITY 握手只使用普通 X25519，不带 ML-KEM（support-x25519mlkem768: false）。适用于运行 Xray-core 26.9.8 以下、不要求 ML-KEM 的服务器。",
         "remark": "此主机的纯文本标签。在备注模板中使用 {{HOST}} 可将其包含在配置名称中。",
-        "pinFetchUnavailable": "自动获取需要单一明确的 TCP/TLS 目标，仅读取呈现的叶证书，不验证所有客户端/CDN 路径上的身份。仍可手动输入。"
+        "pinFetchUnavailable": "自动获取需要单一明确的 TCP/TLS 目标，仅读取呈现的叶证书，不验证所有客户端/CDN 路径上的身份。仍可手动输入。",
+        "dialMode": "rasaNG 的可选 dialMode 值（在链接中作为 dialMode 查询参数，在 JSON 中写入 streamSettings.sockopt.dialMode）。"
       },
       "remarkVars": {
         "title": "模板变量",

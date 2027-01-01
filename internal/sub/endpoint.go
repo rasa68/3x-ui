@@ -25,6 +25,7 @@ type ShareEndpoint struct {
 	Port              int
 	Remark            string // extra remark slot fed to genRemark, not a rendered remark
 	ServerDescription string // subtitle caption displayed in Happ client
+	DialMode          string // socket dialMode query parameter for rasaNG clients
 	ForceTls          string
 
 	// ep is the source externalProxy entry. nil for host/default endpoints.
@@ -41,6 +42,7 @@ func externalProxyToEndpoint(ep map[string]any) ShareEndpoint {
 	}
 	e.Remark, _ = ep["remark"].(string)
 	e.ServerDescription, _ = ep["serverDescription"].(string)
+	e.DialMode, _ = ep["dialMode"].(string)
 	e.ForceTls, _ = ep["forceTls"].(string)
 	return e
 }
@@ -134,6 +136,7 @@ func (s *SubService) buildEndpointLinks(
 		applyEndpointRealityParams(e, nextParams, securityToApply)
 		applyEndpointHostPath(e, nextParams)
 		applyEndpointFinalMask(e, nextParams)
+		applyEndpointDialMode(e, nextParams)
 		applyEndpointAllowInsecure(e, nextParams, securityToApply)
 		remark := makeRemark(e)
 		if e.ServerDescription != "" && !s.omitServerDescription {

@@ -1360,7 +1360,8 @@
         "tags": "Značky",
         "nodeGuids": "Servery",
         "excludeFromSubTypes": "Vynechať z formátov",
-        "inheritAddress": "Preberá sa"
+        "inheritAddress": "Preberá sa",
+        "dialMode": "dialMode"
       },
       "hints": {
         "address": "Prázdne pole preberie adresu samotného vstupu.",
@@ -1372,7 +1373,8 @@
         "vlessRoute": "Jedna hodnota trasy VLESS (0-65535) vložená do UUID, napr. 443. Prázdne pole znamená žiadnu trasu.",
         "mihomoX25519": "Len pre Mihomo: použiť obyčajný REALITY hello s X25519 bez ML-KEM (support-x25519mlkem768: false). Pre servery s Xray-core starším ako 26.9.8, ktoré ML-KEM nevyžadujú.",
         "remark": "Bežný názov tejto adresy servera. Vložte {{HOST}} do šablóny poznámky, aby sa zahrnul do názvov konfigurácií.",
-        "pinFetchUnavailable": "Automatické načítanie vyžaduje jeden jednoznačný cieľ TCP/TLS a číta predložený listový certifikát bez overenia identity vo všetkých cestách klienta/CDN. Manuálne zadanie zostáva povolené."
+        "pinFetchUnavailable": "Automatické načítanie vyžaduje jeden jednoznačný cieľ TCP/TLS a číta predložený listový certifikát bez overenia identity vo všetkých cestách klienta/CDN. Manuálne zadanie zostáva povolené.",
+        "dialMode": "Voliteľná hodnota dialMode pre rasaNG (odosiela sa ako parameter dialMode v odkazoch a streamSettings.sockopt.dialMode v JSON)."
       },
       "remarkVars": {
         "title": "Premenné šablóny",

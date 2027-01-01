@@ -2928,7 +2928,8 @@
         "nodeGuids": "Node",
         "excludeFromSubTypes": "Kecualikan dari format",
         "verifyPeerCertByName": "Verifikasi sertifikat peer berdasarkan nama",
-        "inheritAddress": "Warisi alamat"
+        "inheritAddress": "Warisi alamat",
+        "dialMode": "dialMode"
       },
       "hints": {
         "address": "Biarkan kosong untuk mewarisi alamat inbound itu sendiri.",
@@ -2940,7 +2941,8 @@
         "vlessRoute": "Satu nilai rute VLESS (0-65535) yang disisipkan ke UUID, mis. 443. Biarkan kosong jika tidak ada.",
         "mihomoX25519": "Hanya Mihomo: gunakan handshake REALITY dengan X25519 biasa tanpa ML-KEM (support-x25519mlkem768: false). Untuk server dengan Xray-core lebih lama dari 26.9.8 yang tidak mewajibkan ML-KEM.",
         "remark": "Label sederhana untuk host ini. Masukkan {{HOST}} di Templat Remark untuk menyertakannya dalam nama konfigurasi.",
-        "pinFetchUnavailable": "Pengambilan otomatis memerlukan satu target TCP/TLS yang tidak ambigu dan hanya mengamati sertifikat leaf yang disajikan tanpa memverifikasi identitas di semua jalur klien/CDN. Input manual tetap aktif."
+        "pinFetchUnavailable": "Pengambilan otomatis memerlukan satu target TCP/TLS yang tidak ambigu dan hanya mengamati sertifikat leaf yang disajikan tanpa memverifikasi identitas di semua jalur klien/CDN. Input manual tetap aktif.",
+        "dialMode": "Nilai dialMode opsional untuk rasaNG (dikirim sebagai parameter dialMode di tautan dan streamSettings.sockopt.dialMode di JSON)."
       },
       "remarkVars": {
         "title": "Variabel Templat",

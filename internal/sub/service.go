@@ -1234,6 +1234,7 @@ func (s *SubService) genWireguardLink(inbound *model.Inbound, email string) stri
 		link := fmt.Sprintf("wireguard://%s@%s", encodeUserinfo(client.PrivateKey), joinHostPort(e.Address, e.Port))
 		epParams := cloneStringMap(params)
 		applyEndpointFinalMask(e, epParams)
+		applyEndpointDialMode(e, epParams)
 		links = append(links, buildLinkWithParams(link, epParams, s.endpointRemark(inbound, email, e.ep, "")))
 	}
 	return strings.Join(links, "\n")
@@ -1864,6 +1865,7 @@ func (s *SubService) genHysteriaLink(inbound *model.Inbound, email string) strin
 			if insecure, _ := ep["allowInsecure"].(bool); insecure {
 				params["insecure"] = "1"
 			}
+			applyEndpointDialMode(externalProxyToEndpoint(ep), params)
 
 			link := fmt.Sprintf("%s://%s@%s", protocol, auth, joinHostPort(dest, int(portF)))
 			// VLESS/Trojan/SS get the host's description through buildEndpointLinks;

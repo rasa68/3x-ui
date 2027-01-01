@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
+  AutoComplete,
   Button,
   Form,
   Input,
@@ -62,6 +63,10 @@ interface HostFormModalProps {
 
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+const DIAL_MODE_PRESETS = ['oob.0', 'oob.0,0', 'ttl.10', 'Decoy222.auto.chatgpt.com'].map(
+  (value) => ({ value }),
+);
+
 function defaultsFor(host: HostRecord | null): FormShape {
   const initialSnis =
     host?.snis && host.snis.length > 0
@@ -76,6 +81,7 @@ function defaultsFor(host: HostRecord | null): FormShape {
     sortOrder: host?.sortOrder ?? 0,
     remark: host?.remark ?? '',
     serverDescription: host?.serverDescription ?? '',
+    dialMode: host?.dialMode ?? '',
     enable: host ? !host.isDisabled : true,
     isHidden: host?.isHidden ?? false,
     tags: host?.tags ?? [],
@@ -426,6 +432,7 @@ function HostFormSession({
     const cleanedSnis = (rest.snis || []).map((s) => s.trim()).filter(Boolean);
     const payload: BulkAddHostValues = {
       ...rest,
+      dialMode: (rest.dialMode ?? '').trim(),
       hosts: (rest.hosts || []).filter((h) => h && h.trim() !== ''),
       sni: cleanedSnis[0] ?? '',
       snis: cleanedSnis,
@@ -503,6 +510,19 @@ function HostFormSession({
                       tooltip={t('pages.hosts.hints.serverDescription')}
                     >
                       <Input maxLength={64} />
+                    </FormField>
+                    <FormField
+                      name="dialMode"
+                      label={t('pages.hosts.fields.dialMode')}
+                      tooltip={t('pages.hosts.hints.dialMode')}
+                      rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.dialMode) }}
+                    >
+                      <AutoComplete
+                        allowClear
+                        maxLength={256}
+                        options={DIAL_MODE_PRESETS}
+                        placeholder="Decoy222.auto.chatgpt.com"
+                      />
                     </FormField>
                     <FormField
                       name="inboundIds"

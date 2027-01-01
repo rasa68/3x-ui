@@ -548,6 +548,7 @@ type HostGroup struct {
 	SortOrder              int      `json:"sortOrder"`
 	Remark                 string   `json:"remark" validate:"required,max=256"`
 	ServerDescription      string   `json:"serverDescription" validate:"omitempty,max=64"`
+	DialMode               string   `json:"dialMode" validate:"omitempty,max=256"`
 	IsDisabled             bool     `json:"isDisabled"`
 	IsHidden               bool     `json:"isHidden"`
 	Tags                   []string `json:"tags"`

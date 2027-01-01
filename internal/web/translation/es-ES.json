@@ -2928,7 +2928,8 @@
         "tags": "Etiquetas",
         "nodeGuids": "Nodos",
         "excludeFromSubTypes": "Excluir de formatos",
-        "inheritAddress": "Hereda dirección"
+        "inheritAddress": "Hereda dirección",
+        "dialMode": "dialMode"
       },
       "hints": {
         "address": "Déjalo en blanco para heredar la dirección propia del inbound.",
@@ -2940,7 +2941,8 @@
         "vlessRoute": "Un único valor de ruta VLESS (0-65535) incrustado en el UUID, p. ej. 443. Déjalo en blanco para ninguno.",
         "mihomoX25519": "Solo Mihomo: usa un saludo REALITY con X25519 simple, sin ML-KEM (support-x25519mlkem768: false). Para servidores con Xray-core anterior a 26.9.8, que no exigen ML-KEM.",
         "remark": "Una etiqueta simple para este host. Inserte {{HOST}} en la plantilla de remark para incluirlo en los nombres de configuración.",
-        "pinFetchUnavailable": "La obtención automática requiere un único destino TCP/TLS sin ambigüedades y observa el certificado hoja presentado sin verificar la identidad en todas las rutas de cliente/CDN. La entrada manual sigue habilitada."
+        "pinFetchUnavailable": "La obtención automática requiere un único destino TCP/TLS sin ambigüedades y observa el certificado hoja presentado sin verificar la identidad en todas las rutas de cliente/CDN. La entrada manual sigue habilitada.",
+        "dialMode": "Valor opcional dialMode para rasaNG (se emite como parámetro dialMode en los enlaces y en streamSettings.sockopt.dialMode en JSON)."
       },
       "remarkVars": {
         "title": "Variables de plantilla",

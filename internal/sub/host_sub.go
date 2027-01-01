@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math/big"
 	"slices"
+	"strings"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -283,6 +284,9 @@ func hostToExternalProxyMap(h *model.Host, defaultDest string, defaultPort int) 
 	if h.ServerDescription != "" {
 		ep["serverDescription"] = h.ServerDescription
 	}
+	if dm := strings.TrimSpace(h.DialMode); dm != "" {
+		ep["dialMode"] = dm
+	}
 	return ep
 }
 
@@ -320,6 +324,16 @@ func applyHostStreamOverrides(ep map[string]any, stream map[string]any) {
 		if json.Unmarshal([]byte(sp), &sockopt) == nil && len(sockopt) > 0 {
 			stream["sockopt"] = sockopt
 		}
+	}
+	if dm, ok := ep["dialMode"].(string); ok && strings.TrimSpace(dm) != "" {
+		sockopt, _ := stream["sockopt"].(map[string]any)
+		if sockopt == nil {
+			sockopt = map[string]any{}
+		} else {
+			sockopt = maps.Clone(sockopt)
+		}
+		sockopt["dialMode"] = strings.TrimSpace(dm)
+		stream["sockopt"] = sockopt
 	}
 	// Host finalmask: merge the host's masks into the stream's finalmask. The JSON renderer
 	// sends it; Clash leaves out a node whose masks mihomo would have to undo.
@@ -508,6 +522,13 @@ func applyEndpointAllowInsecure(e ShareEndpoint, params map[string]string, secur
 func applyEndpointFinalMask(e ShareEndpoint, params map[string]string) {
 	if merged, ok := endpointFinalMask(e, params["fm"], params["type"]); ok {
 		params["fm"] = merged
+	}
+}
+
+// applyEndpointDialMode attaches a host's dialMode query param for rasaNG.
+func applyEndpointDialMode(e ShareEndpoint, params map[string]string) {
+	if dm := strings.TrimSpace(e.DialMode); dm != "" {
+		params["dialMode"] = dm
 	}
 }
 

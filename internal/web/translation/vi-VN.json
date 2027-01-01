@@ -2928,7 +2928,8 @@
         "tags": "Tag",
         "nodeGuids": "Nút",
         "excludeFromSubTypes": "Loại trừ khỏi định dạng",
-        "inheritAddress": "Kế thừa địa chỉ"
+        "inheritAddress": "Kế thừa địa chỉ",
+        "dialMode": "dialMode"
       },
       "hints": {
         "address": "Để trống để kế thừa địa chỉ của chính inbound.",
@@ -2940,7 +2941,8 @@
         "vlessRoute": "Một giá trị định tuyến VLESS (0-65535) được nhúng vào UUID, ví dụ 443. Để trống nếu không dùng.",
         "mihomoX25519": "Chỉ Mihomo: dùng bắt tay REALITY với X25519 thường, không có ML-KEM (support-x25519mlkem768: false). Dành cho máy chủ chạy Xray-core cũ hơn 26.9.8, không yêu cầu ML-KEM.",
         "remark": "Nhãn đơn giản cho host này. Chèn {{HOST}} vào Mẫu ghi chú để đưa nó vào tên cấu hình.",
-        "pinFetchUnavailable": "Tự động lấy yêu cầu một mục tiêu TCP/TLS duy nhất rõ ràng và chỉ quan sát chứng chỉ lá được cung cấp mà không xác minh danh tính trên mọi đường dẫn client/CDN. Nhập thủ công vẫn được bật."
+        "pinFetchUnavailable": "Tự động lấy yêu cầu một mục tiêu TCP/TLS duy nhất rõ ràng và chỉ quan sát chứng chỉ lá được cung cấp mà không xác minh danh tính trên mọi đường dẫn client/CDN. Nhập thủ công vẫn được bật.",
+        "dialMode": "Giá trị dialMode tùy chọn cho rasaNG (xuất dưới dạng tham số dialMode trong liên kết và streamSettings.sockopt.dialMode trong JSON)."
       },
       "remarkVars": {
         "title": "Biến mẫu",

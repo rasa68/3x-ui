@@ -526,6 +526,28 @@ func TestHostGroup_CipherSuitesRoundTrip(t *testing.T) {
 	}
 }
 
+func TestHostGroup_DialModeRoundTrip(t *testing.T) {
+	setupBulkDB(t)
+	svc := &HostService{}
+	ib := mkInbound(t, 443, model.VLESS, `{"clients":[]}`)
+	const mode = "Decoy222.auto.chatgpt.com"
+
+	created, err := svc.AddHostGroup(&entity.HostGroup{
+		InboundIds: []int{ib.Id}, Remark: "dm", Hosts: []string{"dm.example.com"},
+		Security: "tls", DialMode: "  " + mode + "  ",
+	})
+	if err != nil {
+		t.Fatalf("AddHostGroup: %v", err)
+	}
+	g, err := svc.GetHostGroup(created[0].GroupId)
+	if err != nil {
+		t.Fatalf("GetHostGroup: %v", err)
+	}
+	if g.DialMode != mode {
+		t.Fatalf("DialMode = %q, want %q", g.DialMode, mode)
+	}
+}
+
 func TestHostGroup_MultiSNIRoundTrip(t *testing.T) {
 	setupBulkDB(t)
 	svc := &HostService{}

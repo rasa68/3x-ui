@@ -74,5 +74,12 @@ describe('HostFormSchema', () => {
     expect(parsed.security).toBe('same');
     expect(parsed.port).toBe(0);
     expect(parsed.tags).toEqual([]);
+    expect(parsed.dialMode).toBe('');
+  });
+
+  it('trims dialMode and enforces 256 char limit', () => {
+    const parsed = HostFormSchema.parse({ ...valid, dialMode: '  Decoy222.auto.chatgpt.com  ' });
+    expect(parsed.dialMode).toBe('Decoy222.auto.chatgpt.com');
+    expect(() => HostFormSchema.parse({ ...valid, dialMode: 'x'.repeat(257) })).toThrow();
   });
 });

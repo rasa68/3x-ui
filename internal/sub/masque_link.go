@@ -43,6 +43,7 @@ func (s *SubService) genMasqueLink(inbound *model.Inbound, email string) string 
 		endpointParams := cloneStringMap(params)
 		applyEndpointTLSParams(endpoint, endpointParams, "tls")
 		applyEndpointFinalMask(endpoint, endpointParams)
+		applyEndpointDialMode(endpoint, endpointParams)
 		applyEndpointAllowInsecure(endpoint, endpointParams, "tls")
 		endpointParams["alpn"] = masqueDialALPN(endpointParams["alpn"])
 		remark := s.endpointRemark(inbound, email, endpoint.ep, "masque")
